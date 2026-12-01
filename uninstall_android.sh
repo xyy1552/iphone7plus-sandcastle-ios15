@@ -3,9 +3,9 @@ set -euo pipefail
 
 # ==============================================================================
 # iPhone 7 Plus (iPhone9,4 / D111AP) - Android 10 (Sandcastle) Uninstaller
-# Repository : [https://github.com/xyy1552/iphone7plus-sandcastle-ios15](https://github.com/xyy1552/iphone7plus-sandcastle-ios15)
+# Repository : https://github.com/xyy1552/iphone7plus-sandcastle-ios15
 # Tested ONLY on iPhone 7 Plus (iPhone9,4) running iOS 15.8.8.
-# Contact    : @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))
+# Contact    : @Xyy155 (https://t.me/Xyy155)
 # ==============================================================================
 
 BIN_DIR="/bin"
@@ -27,11 +27,11 @@ warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 fail_help() {
     echo -e "\n${RED}${BOLD}[ERROR] Step '${CURRENT_STEP}' failed:${NC} $1"
     echo -e "${YELLOW}${BOLD}How to fix:${NC}\n$2"
-    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: [https://t.me/Xyy155$](https://t.me/Xyy155$){NC}"
+    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: https://t.me/Xyy155${NC}"
     exit 1
 }
 
-trap 'fail_help "Unexpected failure at line ${LINENO}: ${BASH_COMMAND}" "  1. Keep your iPhone unlocked and connected via USB-A to Lightning.\n  2. Re-run: sudo ./uninstall_android.sh"' ERR
+trap 'fail_help "Unexpected failure at line ${LINENO}: ${BASH_COMMAND}" "  1. Keep your iPhone unlocked and connected via a USB-A to Lightning cable.\n  2. Re-run: sudo ./uninstall_android.sh"' ERR
 
 cleanup() {
     set +e
@@ -74,22 +74,75 @@ if [[ "${REMOVE_IPHONE}" == "0" && "${REMOVE_PC}" == "0" ]]; then
     exit 0
 fi
 
+ensure_jailbreak_for_uninstall() {
+    CURRENT_STEP="Jailbreak check"
+    echo -e "\n${BOLD}--- iPhone Jailbreak Check ---${NC}"
+    echo "  Boot your iPhone 7 Plus into normal iOS 15.8.8 first (hold Side + Volume Down 10s if still in Android)."
+
+    local jb_ans=""
+    while true; do
+        read -r -p "Is your iPhone CURRENTLY jailbroken with SSH active (Dopamine or active palera1n)? [y/n]: " jb_ans
+        case "$jb_ans" in
+            [Yy]|[Yy][Ee][Ss])
+                echo "  Make sure your iPhone is unlocked, plugged in via USB-A, and you tapped 'Trust'."
+                read -r -p "Press Enter when ready to connect via SSH..."
+                return 0
+                ;;
+            [Nn]|[Nn][Oo])
+                break
+                ;;
+            *) echo "Please answer y (yes) or n (no)." ;;
+        esac
+    done
+
+    CURRENT_STEP="Jailbreaking with palera1n"
+    local p_bin=""
+    if [[ -x "${BIN_DIR}/palera1n" ]]; then
+        p_bin="${BIN_DIR}/palera1n"
+        info "Using installed ${p_bin}..."
+    else
+        command -v curl >/dev/null 2>&1 || fail_help "Missing 'curl' to download palera1n." \
+            "  Install curl using your package manager and re-run."
+        local arch; arch="$(uname -m)"
+        local p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64"
+        [[ "${arch}" == "aarch64" ]] && p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64"
+        p_bin="${TMP_DIR}/palera1n"
+        info "Downloading official palera1n (${arch})..."
+        curl -fL --retry 3 --retry-delay 2 --progress-bar "${p_url}" -o "${p_bin}" \
+            || fail_help "Failed to download official palera1n from ${p_url}." \
+                "  Check your internet connection or download palera1n manually from https://palera.in"
+        chmod 0755 "${p_bin}"
+    fi
+
+    echo -e "\n${BOLD}--- Running palera1n (Rootless) ---${NC}"
+    echo "  1. Plug your iPhone 7 Plus directly into a USB-A port and unlock it."
+    echo "  2. palera1n will enter Recovery Mode and guide you into DFU mode."
+    read -r -p "Press Enter when ready to start palera1n..."
+
+    command -v systemctl >/dev/null 2>&1 && systemctl stop fwupd >/dev/null 2>&1 || true
+    "${p_bin}" -l || fail_help "palera1n jailbreak did not complete." \
+        "  1. Use a direct USB-A to Lightning cable (avoid USB-C adapters/hubs).\n  2. If stuck in Recovery Mode, exit with: sudo ${p_bin} -n (or hold Side + Volume Down 10s).\n  3. Re-run sudo ./uninstall_android.sh."
+
+    echo -e "\n${BOLD}--- Waiting for iOS to Finish Booting ---${NC}"
+    echo "  Wait for your iPhone to boot back into iOS, unlock it, and tap 'Trust' if prompted."
+    echo "  (palera1n automatically starts SSH on port 44, or OpenSSH on port 22 if installed.)"
+    read -r -p "Press Enter once your iPhone is unlocked on the Home Screen..."
+}
+
 uninstall_from_iphone() {
-    CURRENT_STEP="Connecting to jailbroken iOS over USB SSH"
+    CURRENT_STEP="Checking required Linux tools"
     for c in ssh iproxy python3; do
         command -v "$c" >/dev/null 2>&1 || fail_help "Missing required tool: ${c}" \
             "  Install openssh-client, usbmuxd / libusbmuxd-tools, and python3 using your package manager."
     done
     command -v systemctl >/dev/null 2>&1 && systemctl start usbmuxd >/dev/null 2>&1 || true
 
-    echo -e "\n${BOLD}--- iPhone Preparation ---${NC}"
-    echo "  1. Boot your iPhone 7 Plus into iOS 15.8.8 (hold Side + Volume Down 10s if still in Android)."
-    echo "  2. Make sure Dopamine or palera1n is ACTIVE and OpenSSH Server is running."
-    echo "  3. Connect via USB-A to Lightning, unlock your iPhone, and tap 'Trust' if prompted."
-    read -r -p "Press Enter when your iPhone is ready..."
-
     TMP_DIR="$(mktemp -d /tmp/sc_uninstall.XXXXXX)"
     SSH_SOCK="${TMP_DIR}/ssh.sock"
+
+    ensure_jailbreak_for_uninstall
+
+    CURRENT_STEP="Connecting to jailbroken iOS over USB SSH"
     pkill -x iproxy >/dev/null 2>&1 || true
 
     iproxy "${SSH_PORT_LOCAL}" 22 >/dev/null 2>&1 & IPROXY_PID=$!; sleep 2
@@ -106,7 +159,7 @@ uninstall_from_iphone() {
     fi
 
     SSH_BASE=(ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15 -o ControlMaster=auto -o "ControlPath=${SSH_SOCK}" -o ControlPersist=10m -p "${SSH_PORT_LOCAL}" root@127.0.0.1)
-    info "Connecting via SSH (enter your iPhone root password once when prompted)..."
+    info "Connecting via SSH (enter your iPhone root password once when prompted; default is often 'alpine')..."
     "${SSH_BASE[@]}" 'echo SSH_OK' 2>/dev/null | grep -q "SSH_OK" \
         || fail_help "SSH login failed." "  Check your iPhone root password (default is often 'alpine' or the password you set in Dopamine/palera1n)."
     ok "Connected to iPhone (port ${SSH_PORT_PHONE})."
@@ -224,5 +277,5 @@ echo -e "\n${GREEN}${BOLD}======================================================
 echo -e "${GREEN}${BOLD}  UNINSTALL COMPLETE!${NC}"
 echo -e "${GREEN}${BOLD}========================================================================${NC}"
 echo "  You can delete this folder manually whenever you wish."
-echo "  Contact / Support: @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))"
+echo "  Contact / Support: @Xyy155 (https://t.me/Xyy155)"
 echo ""

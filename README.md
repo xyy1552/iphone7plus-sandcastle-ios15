@@ -3,7 +3,9 @@
 Automated Linux installer and tethered booter for running **Android 10 (Project Sandcastle)** alongside **iOS 15.8.8** on an **iPhone 7 Plus (`iPhone9,4` / `D111AP` / Apple A10 `T8010`)**, with native **Touch**, native **Wi-Fi**, and optional **persistent `/data` storage (4 GB / 8 GB / 16 GB / 32 GB / 64 GB)** or **Live Boot** in RAM.
 
 > **Compatibility Warning**
-> This project is **tested ONLY on iPhone 7 Plus (`iPhone9,4`) running iOS 15.8.8**. It may **not** work on other iPhone models, iPads, or other iOS versions. Always back up your iPhone before starting.
+> * Tested **ONLY on iPhone 7 Plus (`iPhone9,4`) running iOS 15.8.8**. It may **not** work on other iPhone models, iPads, or other iOS versions.
+> * **Linux only — there is no support for Windows for now.**
+> * Always back up your iPhone before starting.
 
 ---
 
@@ -27,7 +29,7 @@ Automated Linux installer and tethered booter for running **Android 10 (Project 
 ## Requirements
 
 * **Device:** iPhone 7 Plus (`iPhone9,4`) on **iOS 15.8.8**
-* **PC:** Linux (`x86_64`) — auto-installs system packages on **Ubuntu/Debian**, **Fedora**, **Arch**, **openSUSE**, and **Alpine**
+* **PC:** Linux (`x86_64`) — **no support for Windows for now**. The installer automatically installs all required packages (`curl`, `unzip`, `openssh`, `usbmuxd`, `iproxy`, `adb`, `e2fsprogs`, `xz`, `python3`, `openssl`, `usbutils`, `gcc`) on **Ubuntu/Debian**, **Fedora**, **Arch**, **openSUSE**, and **Alpine**
 * **Cable:** Direct **USB-A to Lightning** cable (avoid USB-C adapters and USB hubs)
 * **PC Free Space:** At least **8 GB** free
 * **iPhone Free Space:**
@@ -42,7 +44,7 @@ Automated Linux installer and tethered booter for running **Android 10 (Project 
 Create the project folder and download both scripts directly from this repository:
 
 ```bash
-mkdir -p ~/iphone7plus-sandcastle-ios15 && cd ~/iphone7plus-sandcastle-ios15 && curl -fsSL https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/install_android.sh -o install_android.sh && curl -fsSL https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh -o boot_android.sh && curl -fsSL [https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/uninstall_android.sh](https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/uninstall_android.sh) -o uninstall_android.sh && chmod +x install_android.sh boot_android.sh uninstall_android.sh
+mkdir -p ~/iphone7plus-sandcastle-ios15 && cd ~/iphone7plus-sandcastle-ios15 && curl -fsSL [https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/install_android.sh](https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/install_android.sh) -o install_android.sh && curl -fsSL [https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh](https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh) -o boot_android.sh && chmod +x install_android.sh boot_android.sh
 ```
 
 ---
@@ -51,10 +53,13 @@ mkdir -p ~/iphone7plus-sandcastle-ios15 && cd ~/iphone7plus-sandcastle-ios15 && 
 
 1. Plug your iPhone 7 Plus into your Linux PC using a **USB-A to Lightning** cable and unlock it.
 2. Run the installer:
+
 ```bash
 sudo ./install_android.sh
 ```
+
 3. Follow the prompts:
+   * Installs all required Linux packages automatically (`curl`, `unzip`, `usbmuxd`, `iproxy`, `adb`, `e2fsprogs`, `xz`, `python3`, etc.).
    * Choose whether your iPhone is already jailbroken with **Dopamine** or needs **palera1n** + OpenSSH setup.
    * Enter your iPhone `root` SSH password once when prompted.
    * The installer checks your iPhone's free space, lets you choose **Live Boot** or **Persistent Storage** (offering only sizes from `4 / 8 / 16 / 32 / 64 GB` that fit safely), downloads [`images.zip`](https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip), verifies `SHA256SUMS.txt`, installs executables (`palera1n`, `pongo-bootr`, `pongo-linux`) into `/bin`, patches `nand` locally if persistent storage was chosen, and uploads everything to your iPhone.
@@ -67,11 +72,13 @@ sudo ./install_android.sh
 ## How to Boot Android
 
 If you installed the boot script to `/bin`:
+
 ```bash
 sudo boot_android
 ```
 
 Or from the project folder:
+
 ```bash
 sudo ./boot_android.sh
 ```

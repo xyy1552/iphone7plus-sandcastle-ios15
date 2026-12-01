@@ -3,38 +3,21 @@ set -euo pipefail
 
 # ==============================================================================
 # iPhone 7 Plus (iPhone9,4 / D111AP) - Android 10 (Sandcastle) Installer
+# Repository : https://github.com/xyy1552/iphone7plus-sandcastle-ios15
+# Release    : https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip
 # Tested ONLY on iPhone 7 Plus (iPhone9,4) running iOS 15.8.8.
-# Support / Telegram: https://t.me/xyy155
+# Contact    : @Xyy155 (https://t.me/Xyy155)
 # ==============================================================================
 
-# ------------------------------------------------------------------------------
-# DOWNLOAD SETTINGS (YOUR GITHUB REPO ONLY)
-# 1) Upload all files from ./release/ to a GitHub Release on your repository.
-# 2) Set RELEASE_BASE_URL below (no trailing slash), e.g.:
-#    RELEASE_BASE_URL="https://github.com/xyy1552/YOUR-REPO/releases/download/v1.0"
-# 3) Change DOWNLOAD_ENABLED=0 to DOWNLOAD_ENABLED=1.
-#
-# External downloads are STRICTLY limited to:
-#   - Linux system packages via your distro's package manager (apt/dnf/pacman/zypper/apk)
-#   - Official palera1n ONLY when the iPhone is NOT Dopamine jailbroken
-# ------------------------------------------------------------------------------
-DOWNLOAD_ENABLED=0
-RELEASE_BASE_URL=""
-
-URL_NAND_XZ=""
-URL_ANDROID_IMAGE_XZ=""
-URL_DTBPACK=""
-URL_PALERA1N=""
-URL_PONGO_261=""
-URL_PONGO_BOOTR=""
-URL_PONGO_LINUX=""
-URL_SCDATA=""
-URL_SHA256SUMS=""
+REPO_URL="https://github.com/xyy1552/iphone7plus-sandcastle-ios15"
+IMAGES_ZIP_URL="https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip"
+BOOT_SCRIPT_RAW_URL="https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ASSETS_DIR="${SCRIPT_DIR}/assets"
-LOCAL_RELEASE_DIR="${SCRIPT_DIR}/release"
-UD_CONF="${ASSETS_DIR}/userdata.conf"
+DATA_DIR="/opt/iphone7plus-sandcastle-ios15"
+UD_CONF="${DATA_DIR}/userdata.conf"
+BIN_DIR="/bin"
+
 TMP_DIR=""
 V_LOOP=""
 V_MNT=""
@@ -43,13 +26,15 @@ SSH_SOCK=""
 SSH_PORT_LOCAL=2222
 SSH_PORT_PHONE=22
 CURRENT_STEP="Initialization"
+
+HAS_DOPAMINE=1
 USE_PERSISTENT=0
 USERDATA_GB=0
 TARGET_EXT4_BLOCKS=0
-HAS_DOPAMINE=1
 IOS_DEV=""
 IOS_MNT=""
 WE_MOUNTED=0
+IOS_EFFECTIVE_FREE_GB=0
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; BOLD='\033[1m'; NC='\033[0m'
 info() { echo -e "${CYAN}[INFO]${NC} $*"; }
@@ -59,11 +44,11 @@ warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 fail_help() {
     echo -e "\n${RED}${BOLD}[ERROR] Step '${CURRENT_STEP}' failed:${NC} $1"
     echo -e "${YELLOW}${BOLD}How to fix:${NC}\n$2"
-    echo -e "\n${CYAN}Need help? Telegram: https://t.me/xyy155${NC}"
+    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: https://t.me/Xyy155${NC}"
     exit 1
 }
 
-trap 'fail_help "Unexpected command failure at line ${LINENO}: ${BASH_COMMAND}" "  1. Use a direct USB-A to Lightning cable (avoid USB hubs).\n  2. Unlock your iPhone and tap Trust This Computer.\n  3. Re-run: sudo ./install_android.sh"' ERR
+trap 'fail_help "Unexpected failure at line ${LINENO}: ${BASH_COMMAND}" "  1. Connect your iPhone 7 Plus directly via a USB-A to Lightning cable (avoid USB hubs).\n  2. Unlock your iPhone and tap Trust This Computer.\n  3. Re-run: sudo ./install_android.sh"' ERR
 
 cleanup() {
     set +e
@@ -76,164 +61,331 @@ cleanup() {
 }
 trap cleanup EXIT
 
-[[ "${EUID}" -eq 0 ]] || fail_help "Must run as root." "  Run: sudo ./install_android.sh"
+[[ "${EUID}" -eq 0 ]] || fail_help "This installer must be run as root." "  Run: sudo ./install_android.sh"
 
-install_pkgs() {
+install_system_packages() {
     CURRENT_STEP="Installing Linux system packages"
-    info "Installing required system packages for your Linux distro..."
+    info "Detecting Linux distribution and installing required packages..."
     if command -v apt-get >/dev/null 2>&1; then
         apt-get update -y >/dev/null 2>&1 || true
-        for p in curl ca-certificates openssh-client usbmuxd libusbmuxd-tools libimobiledevice-utils adb android-tools-adb e2fsprogs xz-utils python3 openssl usbutils gcc util-linux; do
+        for p in curl ca-certificates unzip openssh-client usbmuxd libusbmuxd-tools libimobiledevice-utils adb android-tools-adb e2fsprogs xz-utils python3 openssl usbutils gcc util-linux; do
             DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" >/dev/null 2>&1 || true
         done
     elif command -v dnf >/dev/null 2>&1; then
-        dnf install -y --skip-broken curl ca-certificates openssh-clients usbmuxd libimobiledevice-utils android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
+        dnf install -y --skip-broken curl ca-certificates unzip openssh-clients usbmuxd libimobiledevice-utils android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
     elif command -v pacman >/dev/null 2>&1; then
-        pacman -Sy --noconfirm --needed curl ca-certificates openssh usbmuxd libimobiledevice android-tools e2fsprogs xz python openssl usbutils gcc util-linux >/dev/null 2>&1 || true
+        pacman -Sy --noconfirm --needed curl ca-certificates unzip openssh usbmuxd libimobiledevice android-tools e2fsprogs xz python openssl usbutils gcc util-linux >/dev/null 2>&1 || true
     elif command -v zypper >/dev/null 2>&1; then
-        zypper --non-interactive install --no-recommends curl ca-certificates openssh usbmuxd libimobiledevice-tools android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
+        zypper --non-interactive install --no-recommends curl ca-certificates unzip openssh usbmuxd libimobiledevice-tools android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
     elif command -v apk >/dev/null 2>&1; then
-        apk add --no-cache bash curl ca-certificates openssh-client usbmuxd libimobiledevice-progs android-tools e2fsprogs e2fsprogs-extra xz python3 openssl usbutils gcc musl-dev util-linux >/dev/null 2>&1 || true
+        apk add --no-cache bash curl ca-certificates unzip openssh-client usbmuxd libimobiledevice-progs android-tools e2fsprogs e2fsprogs-extra xz python3 openssl usbutils gcc musl-dev util-linux >/dev/null 2>&1 || true
     else
-        warn "Unknown package manager; verifying preinstalled tools..."
+        warn "Unknown package manager; checking preinstalled tools..."
     fi
     command -v systemctl >/dev/null 2>&1 && systemctl start usbmuxd >/dev/null 2>&1 || true
 
     local missing=()
-    for c in curl ssh iproxy adb e2fsck debugfs xz python3 openssl lsusb losetup; do
+    for c in curl unzip ssh iproxy adb e2fsck debugfs xz python3 openssl lsusb losetup; do
         command -v "$c" >/dev/null 2>&1 || missing+=("$c")
     done
     [[ "${#missing[@]}" -eq 0 ]] || fail_help "Missing required Linux tools: ${missing[*]}" \
-        "  Install them with your distro package manager (curl, openssh, usbmuxd/libusbmuxd-tools, adb, e2fsprogs, xz, python3, openssl, usbutils, gcc, util-linux)."
-    ok "Linux dependencies ready."
+        "  Install them using your package manager:\n    Ubuntu/Debian : sudo apt install curl unzip openssh-client usbmuxd libusbmuxd-tools adb e2fsprogs xz-utils python3 openssl usbutils gcc\n    Fedora        : sudo dnf install curl unzip openssh-clients usbmuxd libimobiledevice-utils android-tools e2fsprogs xz python3 openssl usbutils gcc\n    Arch Linux    : sudo pacman -S curl unzip openssh usbmuxd libimobiledevice android-tools e2fsprogs xz python openssl usbutils gcc\n    openSUSE      : sudo zypper install curl unzip openssh usbmuxd libimobiledevice-tools android-tools e2fsprogs xz python3 openssl usbutils gcc"
+    ok "All required Linux system packages are ready."
 }
 
-ask_choices() {
-    CURRENT_STEP="User configuration"
-    echo -e "\n${BOLD}=== iPhone 7 Plus (iPhone9,4 / iOS 15.8.8) Android 10 Installer ===${NC}"
-    echo -e "${YELLOW}WARNING: Tested ONLY on iPhone 7 Plus (iPhone9,4) on iOS 15.8.8.${NC}\n"
-
-    local ans=""
-    while true; do
-        read -r -p "Enable persistent Android storage on your iPhone? [y/n]: " ans
-        case "$ans" in [Yy]*) USE_PERSISTENT=1; break ;; [Nn]*) USE_PERSISTENT=0; break ;; esac
-    done
-
-    if [[ "${USE_PERSISTENT}" == "1" ]]; then
-        while true; do
-            read -r -p "How many GB for Android persistent storage? (4-200, recommended 16 or 32) [32]: " ans
-            ans="${ans:-32}"
-            if [[ "$ans" =~ ^[0-9]+$ ]] && [[ "$ans" -ge 4 ]] && [[ "$ans" -le 200 ]]; then
-                USERDATA_GB="$ans"; break
-            fi
-            echo "Enter a whole number between 4 and 200."
-        done
-        TARGET_EXT4_BLOCKS="$(python3 -c 'import sys; g=int(sys.argv[1]); b=min(g*262144-4096,(g*1000000000-1500000000)//4096); print(max((b//1024)*1024,262144))' "${USERDATA_GB}")"
-        ok "Persistent storage: ${USERDATA_GB} GB (ext4 target: ${TARGET_EXT4_BLOCKS} 4K blocks)."
-    else
-        ok "Live Boot (RAM / tmpfs) selected."
-    fi
-
-    while true; do
-        read -r -p "Is your iPhone ALREADY jailbroken with Dopamine (with OpenSSH installed)? [y/n]: " ans
-        case "$ans" in [Yy]*) HAS_DOPAMINE=1; break ;; [Nn]*) HAS_DOPAMINE=0; break ;; esac
-    done
-}
-
-check_pc_space() {
+check_pc_space_and_tmp() {
     CURRENT_STEP="Checking PC disk space"
-    mkdir -p "${ASSETS_DIR}"
+    mkdir -p "${DATA_DIR}"
     local free_gb=$(( $(df -Pk "${SCRIPT_DIR}" | awk 'NR==2 {print $4}') / 1048576 ))
-    info "PC free disk space: ${free_gb} GB (need >= 8 GB)."
-    [[ "${free_gb}" -ge 8 ]] || fail_help "Only ${free_gb} GB free on PC (need at least 8 GB)." \
-        "  Free up at least 8 GB on the drive containing ${SCRIPT_DIR} and re-run."
+    info "Available space on PC (${SCRIPT_DIR}): ${free_gb} GB (minimum 8 GB required)."
+    [[ "${free_gb}" -ge 8 ]] || fail_help "Not enough free disk space on your PC (${free_gb} GB free, need at least 8 GB)." \
+        "  Free up at least 8 GB on the partition containing ${SCRIPT_DIR}, or move this folder to a drive with more space."
     TMP_DIR="$(mktemp -d "${SCRIPT_DIR}/tmp_install.XXXXXX")"
     ok "Created temporary workspace: ${TMP_DIR}"
 }
 
-get_repo_url() {
-    if [[ -n "$2" ]]; then echo "$2"
-    elif [[ -n "${RELEASE_BASE_URL}" ]]; then echo "${RELEASE_BASE_URL%/}/$1"
-    else echo ""; fi
-}
+ask_jailbreak_and_prepare() {
+    CURRENT_STEP="Jailbreak & OpenSSH setup"
+    echo -e "\n${BOLD}========================================================================${NC}"
+    echo -e "${BOLD}  iPhone 7 Plus (iPhone9,4 / iOS 15.8.8) - Android 10 Installer${NC}"
+    echo -e "${BOLD}========================================================================${NC}"
+    echo -e "${YELLOW}WARNING: Tested ONLY on iPhone 7 Plus (iPhone9,4) running iOS 15.8.8.${NC}"
+    echo -e "${YELLOW}         It may not work on other devices or iOS versions.${NC}\n"
 
-fetch_repo_asset() {
-    local name="$1" override="$2" dest="$3"
-    if [[ -s "${LOCAL_RELEASE_DIR}/${name}" ]]; then
-        info "Using local file: ${LOCAL_RELEASE_DIR}/${name}"
-        cp -f "${LOCAL_RELEASE_DIR}/${name}" "${dest}"
-        return 0
-    fi
-    [[ "${DOWNLOAD_ENABLED}" == "1" ]] || fail_help "Downloads are disabled (DOWNLOAD_ENABLED=0) and '${name}' is not in ./release/." \
-        "  1. Upload ./release/* to your GitHub Release.\n  2. Set RELEASE_BASE_URL and DOWNLOAD_ENABLED=1 in install_android.sh & boot_android.sh.\n  3. Or keep the files inside ./release/ to install offline."
-    local url; url="$(get_repo_url "${name}" "${override}")"
-    [[ -n "${url}" ]] || fail_help "No download URL set for '${name}'." "  Set RELEASE_BASE_URL at the top of install_android.sh."
-    info "Downloading ${name} from your repo..."
-    curl -fL --retry 3 --retry-delay 2 --progress-bar "${url}" -o "${dest}.part" \
-        || { rm -f "${dest}.part"; fail_help "Failed to download ${name} from ${url}" "  1. Check internet connection.\n  2. Verify '${name}' is uploaded to your public GitHub Release.\n  3. Check RELEASE_BASE_URL in install_android.sh."; }
-    mv -f "${dest}.part" "${dest}"
-}
+    local ans=""
+    while true; do
+        read -r -p "Is your iPhone 7 Plus ALREADY jailbroken with Dopamine (with OpenSSH Server installed)? [y/n]: " ans
+        case "$ans" in
+            [Yy]|[Yy][Ee][Ss]) HAS_DOPAMINE=1; break ;;
+            [Nn]|[Nn][Oo])     HAS_DOPAMINE=0; break ;;
+            *) echo "Please answer y (yes) or n (no)." ;;
+        esac
+    done
 
-fetch_palera1n_for_non_dopamine() {
-    local dest="$1"
-    if [[ -s "${LOCAL_RELEASE_DIR}/palera1n" ]]; then
-        cp -f "${LOCAL_RELEASE_DIR}/palera1n" "${dest}"; return 0
-    fi
-    if [[ "${DOWNLOAD_ENABLED}" == "1" && -n "$(get_repo_url "palera1n" "${URL_PALERA1N}")" ]]; then
-        if curl -fL --retry 2 --progress-bar "$(get_repo_url "palera1n" "${URL_PALERA1N}")" -o "${dest}.part" 2>/dev/null; then
-            mv -f "${dest}.part" "${dest}"; return 0
-        fi
-        rm -f "${dest}.part"
-    fi
-    local arch; arch="$(uname -m)"
-    local p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64"
-    [[ "${arch}" == "aarch64" ]] && p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64"
-    info "Downloading official palera1n (${arch}) for jailbreaking..."
-    curl -fL --retry 3 --progress-bar "${p_url}" -o "${dest}.part" \
-        || { rm -f "${dest}.part"; fail_help "Failed to download official palera1n from ${p_url}" "  Check internet connection or install palera1n manually from https://palera.in"; }
-    mv -f "${dest}.part" "${dest}"
-}
-
-prepare_assets() {
-    CURRENT_STEP="Preparing release files"
-    local dl="${TMP_DIR}/dl"; mkdir -p "${dl}"
-
-    fetch_repo_asset "nand-touch-wifi.raw.xz" "${URL_NAND_XZ}"          "${dl}/nand-touch-wifi.raw.xz"
-    fetch_repo_asset "Android.Image.xz"       "${URL_ANDROID_IMAGE_XZ}" "${dl}/Android.Image.xz"
-    fetch_repo_asset "dtbpack.built"          "${URL_DTBPACK}"          "${dl}/dtbpack.built"
-    fetch_repo_asset "Pongo-2.6.1.bin"        "${URL_PONGO_261}"        "${dl}/Pongo-2.6.1.bin"
-    fetch_repo_asset "pongo-bootr"            "${URL_PONGO_BOOTR}"      "${dl}/pongo-bootr"
-    fetch_repo_asset "pongo-linux"            "${URL_PONGO_LINUX}"      "${dl}/pongo-linux"
     if [[ "${HAS_DOPAMINE}" == "0" ]]; then
-        fetch_palera1n_for_non_dopamine "${dl}/palera1n"
-    else
-        fetch_repo_asset "palera1n"           "${URL_PALERA1N}"         "${dl}/palera1n"
-    fi
-    [[ "${USE_PERSISTENT}" == "1" ]] && fetch_repo_asset "scdata" "${URL_SCDATA}" "${dl}/scdata"
+        local arch; arch="$(uname -m)"
+        local p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64"
+        [[ "${arch}" == "aarch64" ]] && p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64"
+        local jb_bin="${TMP_DIR}/palera1n_jb"
+        info "Downloading official palera1n (${arch}) to jailbreak your iPhone..."
+        curl -fL --retry 3 --retry-delay 2 --progress-bar "${p_url}" -o "${jb_bin}" \
+            || fail_help "Failed to download official palera1n from ${p_url}." \
+                "  Check your internet connection or download palera1n manually from https://palera.in"
+        chmod 0755 "${jb_bin}"
 
-    if [[ -s "${LOCAL_RELEASE_DIR}/SHA256SUMS.txt" ]] || [[ "${DOWNLOAD_ENABLED}" == "1" && -n "$(get_repo_url "SHA256SUMS.txt" "${URL_SHA256SUMS}")" ]]; then
-        fetch_repo_asset "SHA256SUMS.txt" "${URL_SHA256SUMS}" "${dl}/SHA256SUMS.txt" || true
-        if [[ -s "${dl}/SHA256SUMS.txt" ]]; then
-            info "Verifying SHA256 checksums..."
-            (
-                cd "${dl}"
-                for f in nand-touch-wifi.raw.xz Android.Image.xz dtbpack.built Pongo-2.6.1.bin pongo-bootr pongo-linux scdata; do
-                    [[ -f "$f" ]] || continue
-                    grep -q "  ${f}\$" SHA256SUMS.txt && { grep "  ${f}\$" SHA256SUMS.txt | sha256sum -c - >/dev/null || exit 1; }
-                done
-            ) || fail_help "SHA256 checksum mismatch on downloaded release files." "  Re-run sudo ./install_android.sh or verify files on your GitHub Release."
-            ok "Checksums verified."
+        echo -e "\n${BOLD}--- Step: Jailbreak iPhone 7 Plus with palera1n (Rootless) ---${NC}"
+        echo "  1. Plug your iPhone 7 Plus directly into a USB-A port and unlock it."
+        echo "  2. Tap 'Trust' on your iPhone if prompted."
+        echo "  3. palera1n will enter Recovery Mode and guide you into DFU mode."
+        read -r -p "Press Enter when ready to start palera1n..."
+
+        command -v systemctl >/dev/null 2>&1 && systemctl stop fwupd >/dev/null 2>&1 || true
+        "${jb_bin}" -l || fail_help "palera1n jailbreak did not complete." \
+            "  1. Use a direct USB-A to Lightning cable (USB-C cables often fail checkm8 DFU).\n  2. If stuck in Recovery Mode, exit with: sudo ${jb_bin} -n (or hold Side + Volume Down for 10s).\n  3. Re-run sudo ./install_android.sh."
+
+        echo -e "\n${BOLD}--- Step: Install OpenSSH Server on your iPhone ---${NC}"
+        echo "  Wait for your iPhone to boot back into iOS, unlock it, then:"
+        echo "  1. Open the 'palera1n' loader app on your Home Screen (wait ~30s if not visible yet)."
+        echo "  2. Tap 'Sileo' and set your jailbreak passcode/password when prompted."
+        echo "  3. Open Sileo -> Search -> install 'OpenSSH Server' (openssh-server)."
+        echo "  4. Keep your iPhone unlocked and plugged into this PC."
+        read -r -p "Press Enter once OpenSSH Server is installed and your iPhone is unlocked..."
+    else
+        echo -e "\n${BOLD}--- Dopamine Jailbreak Checklist ---${NC}"
+        echo "  1. Make sure Dopamine jailbreak is currently ACTIVE."
+        echo "  2. Make sure 'OpenSSH Server' is installed via Sileo or Zebra."
+        echo "  3. Plug your iPhone 7 Plus into this PC, unlock it, and tap 'Trust' if prompted."
+        read -r -p "Press Enter when ready to connect to your iPhone over USB SSH..."
+    fi
+}
+
+connect_ios_ssh() {
+    CURRENT_STEP="Connecting to iPhone over USB SSH"
+    pkill -x iproxy >/dev/null 2>&1 || true
+    SSH_SOCK="${TMP_DIR}/ssh.sock"; rm -f "${SSH_SOCK}"
+
+    iproxy "${SSH_PORT_LOCAL}" 22 >/dev/null 2>&1 & IPROXY_PID=$!; sleep 2
+    if ! python3 -c "import socket; s=socket.create_connection(('127.0.0.1',${SSH_PORT_LOCAL}),2); s.close()" 2>/dev/null; then
+        kill "${IPROXY_PID}" >/dev/null 2>&1 || true
+        iproxy "${SSH_PORT_LOCAL}" 44 >/dev/null 2>&1 & IPROXY_PID=$!; sleep 2
+        if python3 -c "import socket; s=socket.create_connection(('127.0.0.1',${SSH_PORT_LOCAL}),2); s.close()" 2>/dev/null; then
+            SSH_PORT_PHONE=44
+            info "Detected palera1n SSH on port 44."
+        else
+            fail_help "Could not reach SSH on your iPhone (ports 22 and 44 did not respond over USB)." \
+                "  1. Unlock your iPhone and tap 'Trust This Computer'.\n  2. Run: sudo systemctl restart usbmuxd\n  3. Verify your jailbreak (Dopamine or palera1n) is active and 'OpenSSH Server' is installed.\n  4. Re-run sudo ./install_android.sh."
         fi
     fi
 
-    xz -dc "${dl}/Android.Image.xz" > "${ASSETS_DIR}/Android.Image"
-    cp -f "${dl}/dtbpack.built" "${dl}/palera1n" "${dl}/Pongo-2.6.1.bin" "${dl}/pongo-bootr" "${dl}/pongo-linux" "${ASSETS_DIR}/"
-    chmod 0755 "${ASSETS_DIR}/palera1n" "${ASSETS_DIR}/pongo-bootr" "${ASSETS_DIR}/pongo-linux"
-    [[ "${USE_PERSISTENT}" == "1" ]] && { cp -f "${dl}/scdata" "${TMP_DIR}/scdata"; chmod 0755 "${TMP_DIR}/scdata"; }
+    SSH_BASE=(ssh -C -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15 -o ControlMaster=auto -o "ControlPath=${SSH_SOCK}" -o ControlPersist=30m -p "${SSH_PORT_LOCAL}" root@127.0.0.1)
+    info "Connecting to iPhone via SSH (enter your iPhone root password once when prompted)..."
+    "${SSH_BASE[@]}" 'echo SSH_OK' 2>/dev/null | grep -q "SSH_OK" \
+        || fail_help "SSH authentication failed." \
+            "  Check your iPhone root password (default is often 'alpine' or the password you set in Dopamine/palera1n) and re-run."
+    ok "Connected to iPhone over USB SSH (phone port ${SSH_PORT_PHONE})."
+}
 
-    info "Extracting nand-touch-wifi.raw.xz into temp folder (~15-30s)..."
-    xz -dc "${dl}/nand-touch-wifi.raw.xz" > "${TMP_DIR}/nand.work.raw"
-    ok "Release files ready."
+prepare_ios_volume_and_check_space() {
+    CURRENT_STEP="Checking iPhone APFS volume & free storage"
+    info "Preparing Android APFS volume, verifying iOS firmware, and checking free space on iPhone..."
+
+    local ios_out
+    ios_out="$("${SSH_BASE[@]}" '
+export PATH=/var/jb/usr/sbin:/var/jb/sbin:/var/jb/usr/bin:/var/jb/bin:/usr/sbin:/usr/bin:/sbin:/bin
+DEV=""
+for d in /dev/disk0s1s*; do
+    [ -e "$d" ] || continue
+    [ "$(/System/Library/Filesystems/apfs.fs/apfs.util -p "$d" 2>/dev/null)" = "Android" ] && { DEV="$d"; break; }
+done
+if [ -z "$DEV" ]; then
+    newfs_apfs -A -v Android /dev/disk0s1 >/tmp/sc_newfs.log 2>&1 || { echo "VOL_ERR=$(cat /tmp/sc_newfs.log)"; exit 0; }
+    sleep 2
+    for d in /dev/disk0s1s*; do
+        [ -e "$d" ] || continue
+        [ "$(/System/Library/Filesystems/apfs.fs/apfs.util -p "$d" 2>/dev/null)" = "Android" ] && { DEV="$d"; break; }
+    done
+fi
+[ -n "$DEV" ] || { echo "VOL_ERR=Android APFS volume not found after creation"; exit 0; }
+
+MNT="$(mount | while read -r dev on mp rest; do [ "$dev" = "$DEV" ] && { echo "$mp"; break; }; done)"
+WE_MOUNTED=0
+if [ -z "$MNT" ]; then
+    MNT="/private/var/mnt/android"; mkdir -p "$MNT"
+    mount -t apfs "$DEV" "$MNT" 2>/tmp/sc_m.err || mount_apfs "$DEV" "$MNT" 2>>/tmp/sc_m.err || { echo "VOL_ERR=$(cat /tmp/sc_m.err)"; exit 0; }
+    WE_MOUNTED=1
+fi
+
+if [ ! -d "$MNT/firmware/multitouch" ] || [ ! -d "$MNT/firmware/wifi" ]; then
+    if [ -d /usr/share/firmware ]; then
+        mkdir -p "$MNT/firmware"
+        cp -a /usr/share/firmware/. "$MNT/firmware/" 2>/dev/null || cp -R /usr/share/firmware/* "$MNT/firmware/"
+        sync
+    else
+        echo "VOL_ERR=/usr/share/firmware not found on iOS."
+        exit 0
+    fi
+fi
+
+rm -f "$MNT/nand.new" "$MNT/userdata.img.part"
+OLD_BYTES=0
+if [ -f "$MNT/nand" ]; then
+    n_sz="$(ls -ln "$MNT/nand" | while read -r a b c d sz rest; do echo "$sz"; done)"
+    OLD_BYTES=$((OLD_BYTES + ${n_sz:-0}))
+fi
+if [ -f "$MNT/userdata.img" ]; then
+    u_sz="$(ls -ln "$MNT/userdata.img" | while read -r a b c d sz rest; do echo "$sz"; done)"
+    OLD_BYTES=$((OLD_BYTES + ${u_sz:-0}))
+fi
+echo "DEV=$DEV"
+echo "MNT=$MNT"
+echo "WE_MOUNTED=$WE_MOUNTED"
+echo "OLD_BYTES=$OLD_BYTES"
+echo "DF_LINE=$(df -k "$MNT" | tail -n 1)"
+')"
+    grep -q "^VOL_ERR=" <<< "${ios_out}" && fail_help "iPhone APFS setup failed: $(sed -n 's/^VOL_ERR=//p' <<< "${ios_out}")" \
+        "  1. Ensure your device is an iPhone 7 Plus (iPhone9,4) on iOS 15.8.8.\n  2. Confirm SSH logged in as root.\n  3. Reboot iPhone, re-jailbreak, and re-run sudo ./install_android.sh."
+
+    IOS_DEV="$(awk -F= '/^DEV=/{print $2}' <<< "${ios_out}")"
+    IOS_MNT="$(awk -F= '/^MNT=/{print $2}' <<< "${ios_out}")"
+    WE_MOUNTED="$(awk -F= '/^WE_MOUNTED=/{print $2}' <<< "${ios_out}")"
+
+    local free_kb old_bytes free_gb reclaim_gb
+    free_kb="$(sed -n 's/^DF_LINE=//p' <<< "${ios_out}" | awk '{print $4}')"
+    old_bytes="$(awk -F= '/^OLD_BYTES=/{print $2}' <<< "${ios_out}")"
+    free_gb=$((free_kb / 1048576))
+    reclaim_gb=$(( ${old_bytes:-0} / 1073741824 ))
+    IOS_EFFECTIVE_FREE_GB=$((free_gb + reclaim_gb))
+
+    ok "Android APFS volume ${IOS_DEV} mounted at ${IOS_MNT} (Touch & Wi-Fi firmware ready)."
+    if [[ "${reclaim_gb}" -gt 0 ]]; then
+        info "iPhone storage available: ${free_gb} GB currently free + ${reclaim_gb} GB from previous Android files = ${IOS_EFFECTIVE_FREE_GB} GB usable."
+    else
+        info "iPhone storage available: ${IOS_EFFECTIVE_FREE_GB} GB free."
+    fi
+
+    if [[ "${IOS_EFFECTIVE_FREE_GB}" -lt 8 ]]; then
+        fail_help "Not enough free space on your iPhone (${IOS_EFFECTIVE_FREE_GB} GB available; minimum 8 GB needed even for Live Boot)." \
+            "  Free up at least $((8 - IOS_EFFECTIVE_FREE_GB)) GB in iOS Settings -> General -> iPhone Storage, then re-run sudo ./install_android.sh."
+    fi
+}
+
+choose_storage_mode() {
+    CURRENT_STEP="Choosing Android storage mode"
+    echo ""
+    local ans=""
+    while true; do
+        read -r -p "Do you want persistent Android storage saved on your iPhone? [y/n]: " ans
+        case "$ans" in
+            [Yy]|[Yy][Ee][Ss]) USE_PERSISTENT=1; break ;;
+            [Nn]|[Nn][Oo])     USE_PERSISTENT=0; break ;;
+            *) echo "Please answer y (yes) or n (no)." ;;
+        esac
+    done
+
+    if [[ "${USE_PERSISTENT}" == "1" ]]; then
+        local avail_opts=()
+        local sz
+        for sz in 4 8 16 32 64; do
+            if [[ "${IOS_EFFECTIVE_FREE_GB}" -ge $((sz + 8)) ]]; then
+                avail_opts+=("${sz}")
+            fi
+        done
+
+        if [[ "${#avail_opts[@]}" -eq 0 ]]; then
+            warn "Your iPhone has ${IOS_EFFECTIVE_FREE_GB} GB available, which is not enough for 4 GB persistent storage (needs at least 12 GB free including iOS safety buffer)."
+            while true; do
+                read -r -p "Switch to Live Boot (RAM / tmpfs) instead? [y/n]: " ans
+                case "$ans" in
+                    [Yy]|[Yy][Ee][Ss]) USE_PERSISTENT=0; ok "Switched to Live Boot (RAM / tmpfs)."; return 0 ;;
+                    [Nn]|[Nn][Oo])
+                        fail_help "Not enough iPhone free space for persistent storage." \
+                            "  Free up at least $((12 - IOS_EFFECTIVE_FREE_GB)) GB more space on iOS and re-run sudo ./install_android.sh."
+                        ;;
+                esac
+            done
+        fi
+
+        echo ""
+        echo -e "${BOLD}Available persistent storage sizes for your iPhone (${IOS_EFFECTIVE_FREE_GB} GB usable):${NC}"
+        local idx=1
+        for sz in "${avail_opts[@]}"; do
+            echo "  ${idx}) ${sz} GB"
+            idx=$((idx + 1))
+        done
+
+        local pick=""
+        while true; do
+            read -r -p "Choose an option [1-${#avail_opts[@]}] (or type the GB size: ${avail_opts[*]}): " pick
+            pick="${pick//GB/}"; pick="${pick//gb/}"; pick="${pick// /}"
+            if [[ "${pick}" =~ ^[0-9]+$ ]]; then
+                if [[ "${pick}" -ge 1 && "${pick}" -le "${#avail_opts[@]}" ]]; then
+                    USERDATA_GB="${avail_opts[$((pick - 1))]}"
+                    break
+                fi
+                for sz in "${avail_opts[@]}"; do
+                    if [[ "${pick}" == "${sz}" ]]; then
+                        USERDATA_GB="${sz}"
+                        break 2
+                    fi
+                done
+            fi
+            echo "Invalid choice. Select only from the available options: ${avail_opts[*]} GB."
+        done
+
+        TARGET_EXT4_BLOCKS="$(python3 -c 'import sys; g=int(sys.argv[1]); b=min(g*262144-4096,(g*1000000000-1500000000)//4096); print(max((b//1024)*1024,262144))' "${USERDATA_GB}")"
+        ok "Selected persistent storage: ${USERDATA_GB} GB (ext4 blocks: ${TARGET_EXT4_BLOCKS} so Android Settings reports ${USERDATA_GB} GB)."
+    else
+        ok "Selected Live Boot (RAM / tmpfs — resets on reboot, uses ~3.3 GB on iPhone)."
+    fi
+}
+
+download_and_install_release_files() {
+    CURRENT_STEP="Downloading & installing release files from GitHub"
+    local zip_path="${TMP_DIR}/images.zip"
+    local rel_dir="${TMP_DIR}/release"
+    mkdir -p "${rel_dir}"
+
+    info "Downloading images.zip from ${IMAGES_ZIP_URL}..."
+    curl -fL --retry 3 --retry-delay 2 --progress-bar "${IMAGES_ZIP_URL}" -o "${zip_path}" \
+        || fail_help "Failed to download images.zip from ${IMAGES_ZIP_URL}." \
+            "  1. Check your internet connection.\n  2. Verify the release URL is reachable: ${IMAGES_ZIP_URL}"
+
+    info "Unzipping images.zip..."
+    unzip -o -q "${zip_path}" -d "${rel_dir}" \
+        || fail_help "Failed to unzip images.zip." \
+            "  The download may be incomplete. Re-run sudo ./install_android.sh."
+
+    local req
+    for req in nand-touch-wifi.raw.xz Android.Image.xz dtbpack.built palera1n Pongo-2.6.1.bin pongo-bootr pongo-linux scdata SHA256SUMS.txt; do
+        [[ -s "${rel_dir}/${req}" ]] || fail_help "Missing '${req}' inside images.zip." \
+            "  Verify images.zip contains all 9 files directly at root (no subfolder)."
+    done
+
+    info "Verifying SHA256SUMS.txt checksums..."
+    (cd "${rel_dir}" && sha256sum -c SHA256SUMS.txt >/dev/null) \
+        || fail_help "SHA256 checksum verification failed for files inside images.zip." \
+            "  Re-run sudo ./install_android.sh to re-download images.zip cleanly."
+    ok "All 9 release files verified."
+
+    info "Installing executables (palera1n, pongo-bootr, pongo-linux) into ${BIN_DIR}/..."
+    install -m 0755 "${rel_dir}/palera1n"    "${BIN_DIR}/palera1n"
+    install -m 0755 "${rel_dir}/pongo-bootr" "${BIN_DIR}/pongo-bootr"
+    install -m 0755 "${rel_dir}/pongo-linux" "${BIN_DIR}/pongo-linux"
+    ok "Executables installed to ${BIN_DIR}/."
+
+    info "Installing boot images into ${DATA_DIR}/..."
+    xz -dc "${rel_dir}/Android.Image.xz" > "${DATA_DIR}/Android.Image"
+    cp -f "${rel_dir}/dtbpack.built"   "${DATA_DIR}/dtbpack.built"
+    cp -f "${rel_dir}/Pongo-2.6.1.bin" "${DATA_DIR}/Pongo-2.6.1.bin"
+
+    if [[ "${USE_PERSISTENT}" == "1" ]]; then
+        cp -f "${rel_dir}/scdata" "${TMP_DIR}/scdata"
+        chmod 0755 "${TMP_DIR}/scdata"
+    fi
+
+    info "Extracting nand-touch-wifi.raw.xz into temp workspace (~15-30s)..."
+    xz -dc "${rel_dir}/nand-touch-wifi.raw.xz" > "${TMP_DIR}/nand.work.raw"
+    ok "Boot files installed and nand extracted."
 }
 
 patch_nand_persistent() {
@@ -271,7 +423,7 @@ with open(sys.argv[1], "rb") as f:
             print(super_off + ssec * 512, nsec * 512); sys.exit(0)
 sys.exit(1)
 PY_FINDV_EOF
-) || fail_help "Could not locate vendor partition in nand image." "  Confirm nand-touch-wifi.raw.xz is intact."
+) || fail_help "Could not locate vendor partition in nand image." "  Confirm nand-touch-wifi.raw.xz inside images.zip is intact."
 
     V_LOOP="$(losetup --find --show -o "${V_OFF}" --sizelimit "${V_SZ}" "${TMP_DIR}/nand.work.raw")"
     V_MNT="${TMP_DIR}/mnt_vendor"; mkdir -p "${V_MNT}"
@@ -343,118 +495,31 @@ SC_UD_RC
     debugfs -w -R "ea_set -f ${TMP_DIR}/c_rc /etc/init/sc-userdata.rc security.selinux" "${V_LOOP}" >/dev/null 2>&1
     e2fsck -fn "${V_LOOP}" >/dev/null
     losetup -d "${V_LOOP}"; V_LOOP=""
-    ok "Patched nand for ${USERDATA_GB} GB persistent storage."
+    ok "Patched nand locally for ${USERDATA_GB} GB persistent storage."
 }
 
-guide_jb_and_ssh() {
-    CURRENT_STEP="Jailbreak & OpenSSH setup"
-    if [[ "${HAS_DOPAMINE}" == "0" ]]; then
-        echo -e "\n${BOLD}--- Jailbreaking with palera1n (Rootless) ---${NC}"
-        echo "  1. Plug in your iPhone 7 Plus (USB-A to Lightning) and unlock it."
-        echo "  2. palera1n will put the phone in Recovery Mode and guide you into DFU."
-        read -r -p "Press Enter when ready..."
-        command -v systemctl >/dev/null 2>&1 && systemctl stop fwupd >/dev/null 2>&1 || true
-        "${ASSETS_DIR}/palera1n" -l || fail_help "palera1n jailbreak failed." \
-            "  1. Use a direct USB-A to Lightning cable.\n  2. If stuck in Recovery Mode, run: sudo ${ASSETS_DIR}/palera1n -n\n  3. Re-run sudo ./install_android.sh."
-
-        echo -e "\n${BOLD}--- Install OpenSSH Server on iPhone ---${NC}"
-        echo "  1. Wait for iOS to boot, unlock, and open the 'palera1n' loader app."
-        echo "  2. Tap 'Sileo' and set your password when prompted."
-        echo "  3. Open Sileo -> Search -> install 'OpenSSH Server' (openssh-server)."
-        echo "  4. Keep the iPhone unlocked and plugged in."
-        read -r -p "Press Enter once OpenSSH Server is installed..."
-    else
-        echo -e "\n${BOLD}--- Dopamine Checklist ---${NC}"
-        echo "  1. Ensure Dopamine jailbreak is active and OpenSSH Server is installed."
-        echo "  2. Connect iPhone via USB, unlock it, and tap Trust if prompted."
-        read -r -p "Press Enter when ready..."
-    fi
-}
-
-connect_ssh() {
-    CURRENT_STEP="Connecting to iPhone via USB SSH"
-    pkill -x iproxy >/dev/null 2>&1 || true
-    SSH_SOCK="${TMP_DIR}/ssh.sock"; rm -f "${SSH_SOCK}"
-    iproxy "${SSH_PORT_LOCAL}" 22 >/dev/null 2>&1 & IPROXY_PID=$!; sleep 2
-    if ! python3 -c "import socket; s=socket.create_connection(('127.0.0.1',${SSH_PORT_LOCAL}),2); s.close()" 2>/dev/null; then
-        kill "${IPROXY_PID}" >/dev/null 2>&1 || true
-        iproxy "${SSH_PORT_LOCAL}" 44 >/dev/null 2>&1 & IPROXY_PID=$!; sleep 2
-        python3 -c "import socket; s=socket.create_connection(('127.0.0.1',${SSH_PORT_LOCAL}),2); s.close()" 2>/dev/null \
-            && SSH_PORT_PHONE=44 \
-            || fail_help "Could not connect to SSH on iPhone (ports 22 & 44 unreachable)." \
-                "  1. Unlock iPhone and tap Trust This Computer.\n  2. Run: sudo systemctl restart usbmuxd\n  3. Confirm jailbreak & OpenSSH Server are running on the iPhone."
-    fi
-    SSH_BASE=(ssh -C -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15 -o ControlMaster=auto -o "ControlPath=${SSH_SOCK}" -o ControlPersist=30m -p "${SSH_PORT_LOCAL}" root@127.0.0.1)
-    info "Enter your iPhone root password once when prompted:"
-    "${SSH_BASE[@]}" 'echo SSH_OK' 2>/dev/null | grep -q "SSH_OK" \
-        || fail_help "SSH login failed." "  Check your root password (default is often 'alpine' or the password you set in Dopamine/palera1n)."
-    ok "Connected to iPhone via USB SSH (port ${SSH_PORT_PHONE})."
-}
-
-prep_phone_and_upload() {
-    CURRENT_STEP="Checking iPhone storage & APFS volume"
-    local req_gb=$((4 + USERDATA_GB + 4))
-    local ios_out
-    ios_out="$("${SSH_BASE[@]}" '
-export PATH=/var/jb/usr/sbin:/var/jb/sbin:/var/jb/usr/bin:/var/jb/bin:/usr/sbin:/usr/bin:/sbin:/bin
-DEV=""
-for d in /dev/disk0s1s*; do
-    [ -e "$d" ] || continue
-    [ "$(/System/Library/Filesystems/apfs.fs/apfs.util -p "$d" 2>/dev/null)" = "Android" ] && { DEV="$d"; break; }
-done
-if [ -z "$DEV" ]; then
-    newfs_apfs -A -v Android /dev/disk0s1 >/tmp/sc_newfs.log 2>&1 || { echo "VOL_ERR=$(cat /tmp/sc_newfs.log)"; exit 0; }
-    sleep 2
-    for d in /dev/disk0s1s*; do
-        [ -e "$d" ] || continue
-        [ "$(/System/Library/Filesystems/apfs.fs/apfs.util -p "$d" 2>/dev/null)" = "Android" ] && { DEV="$d"; break; }
-    done
-fi
-[ -n "$DEV" ] || { echo "VOL_ERR=Android APFS slice not found"; exit 0; }
-MNT="$(mount | while read -r dev on mp rest; do [ "$dev" = "$DEV" ] && { echo "$mp"; break; }; done)"
-WE_MOUNTED=0
-if [ -z "$MNT" ]; then
-    MNT="/private/var/mnt/android"; mkdir -p "$MNT"
-    mount -t apfs "$DEV" "$MNT" 2>/tmp/sc_m.err || mount_apfs "$DEV" "$MNT" 2>>/tmp/sc_m.err || { echo "VOL_ERR=$(cat /tmp/sc_m.err)"; exit 0; }
-    WE_MOUNTED=1
-fi
-if [ ! -d "$MNT/firmware/multitouch" ] || [ ! -d "$MNT/firmware/wifi" ]; then
-    mkdir -p "$MNT/firmware"
-    cp -a /usr/share/firmware/. "$MNT/firmware/" 2>/dev/null || cp -R /usr/share/firmware/* "$MNT/firmware/"
-    sync
-fi
-rm -f "$MNT/nand.new" "$MNT/userdata.img.part"
-echo "DEV=$DEV"; echo "MNT=$MNT"; echo "WE_MOUNTED=$WE_MOUNTED"
-echo "DF_LINE=$(df -k "$MNT" | tail -n 1)"
-')"
-    grep -q "^VOL_ERR=" <<< "${ios_out}" && fail_help "APFS setup failed: $(sed -n 's/^VOL_ERR=//p' <<< "${ios_out}")" \
-        "  Make sure you are on iPhone 7 Plus iOS 15.8.8, logged in as root, and re-run."
-
-    IOS_DEV="$(awk -F= '/^DEV=/{print $2}' <<< "${ios_out}")"
-    IOS_MNT="$(awk -F= '/^MNT=/{print $2}' <<< "${ios_out}")"
-    WE_MOUNTED="$(awk -F= '/^WE_MOUNTED=/{print $2}' <<< "${ios_out}")"
-    local free_gb=$(( $(sed -n 's/^DF_LINE=//p' <<< "${ios_out}" | awk '{print $4}') / 1048576 ))
-    info "iPhone free space: ${free_gb} GB (need >= ${req_gb} GB including 4 GB iOS safety buffer)."
-    [[ "${free_gb}" -ge "${req_gb}" ]] || fail_help "Not enough free space on iPhone (${free_gb} GB free, need ${req_gb} GB)." \
-        "  Free up $((req_gb - free_gb)) GB on iOS, or re-run and pick a smaller persistent size / Live Boot."
-
+upload_to_iphone() {
     local rpath="export PATH=/var/jb/usr/sbin:/var/jb/sbin:/var/jb/usr/bin:/var/jb/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+    "${SSH_BASE[@]}" "${rpath}; rm -f \"${IOS_MNT}/userdata.img\" \"${IOS_MNT}/userdata.img.part\" \"${IOS_MNT}/nand.new\" && sync" >/dev/null 2>&1 || true
+
     CURRENT_STEP="Uploading nand image to iPhone"
-    info "Streaming nand to iPhone (~45-90s, keep phone awake)..."
+    info "Streaming nand image to iPhone (~45-90s, keep phone unlocked & plugged in)..."
     local lsha lsz rchk rsz rsha
     lsha="$(sha256sum "${TMP_DIR}/nand.work.raw" | awk '{print $1}')"
     lsz="$(stat -c %s "${TMP_DIR}/nand.work.raw")"
     dd if="${TMP_DIR}/nand.work.raw" bs=4M status=progress | "${SSH_BASE[@]}" "${rpath}; cat > \"${IOS_MNT}/nand.new\" && sync"
 
+    info "Verifying nand integrity on iPhone..."
     rchk="$("${SSH_BASE[@]}" "${rpath}; f=\"${IOS_MNT}/nand.new\"; echo \"LS=\$(ls -ln \"\$f\")\"; command -v sha256sum >/dev/null && echo \"SHA=\$(sha256sum \"\$f\")\" || { command -v shasum >/dev/null && echo \"SHA=\$(shasum -a 256 \"\$f\")\"; } || true")"
     rsz="$(sed -n 's/^LS=//p' <<< "${rchk}" | awk '{print $5}')"
     rsha="$(sed -n 's/^SHA=//p' <<< "${rchk}" | awk '{print $1}')"
-    [[ "${lsz}" == "${rsz}" ]] || fail_help "nand size mismatch (${lsz} vs ${rsz})." "  Use a reliable USB-A cable and re-run."
+    [[ "${lsz}" == "${rsz}" ]] || fail_help "Uploaded nand byte size mismatch (${lsz} vs ${rsz})." "  Use a reliable USB-A cable and re-run sudo ./install_android.sh."
     if [[ -n "${rsha}" && "${lsha}" != "${rsha}" ]]; then
-        fail_help "nand SHA256 mismatch." "  USB transfer corrupted; try another USB port and re-run."
+        fail_help "Uploaded nand SHA256 mismatch." "  USB transfer corruption occurred. Try another USB-A port and re-run."
     fi
     "${SSH_BASE[@]}" "${rpath}; mv -f \"${IOS_MNT}/nand.new\" \"${IOS_MNT}/nand\" && sync"
-    ok "nand verified and installed."
+    ok "nand verified and installed on iPhone."
 
     if [[ "${USE_PERSISTENT}" == "1" ]]; then
         CURRENT_STEP="Creating ${USERDATA_GB} GB userdata.img on iPhone"
@@ -479,7 +544,7 @@ int main(int argc,char**argv){
   fprintf(stderr,"\n"); free(buf); return 0;
 }
 GEN_C
-        info "Streaming ${USERDATA_GB} GB tagged userdata.img to iPhone..."
+        info "Streaming ${USERDATA_GB} GB tagged userdata.img to iPhone (keep phone unlocked & plugged in)..."
         if command -v gcc >/dev/null 2>&1 && gcc -O2 "${TMP_DIR}/gen.c" -o "${TMP_DIR}/gen" 2>/dev/null; then
             "${TMP_DIR}/gen" "${nonce}" "${USERDATA_GB}" | "${SSH_BASE[@]}" "${rpath}; cat > \"${IOS_MNT}/userdata.img.part\" && sync"
         else
@@ -488,29 +553,80 @@ for i in range(t): o.write(b"SCUDATA1"+struct.pack("<QQQ",n,i,t)+p)' "${nonce}" 
                 | "${SSH_BASE[@]}" "${rpath}; cat > \"${IOS_MNT}/userdata.img.part\" && sync"
         fi
         ud_sz="$("${SSH_BASE[@]}" "${rpath}; ls -ln \"${IOS_MNT}/userdata.img.part\"" | awk '{print $5}')"
-        [[ "${ud_sz}" == "${exp_b}" ]] || fail_help "userdata.img size mismatch (${ud_sz} vs ${exp_b})." "  Keep phone awake and re-run."
+        [[ "${ud_sz}" == "${exp_b}" ]] || fail_help "userdata.img size mismatch (${ud_sz} vs ${exp_b})." "  Keep phone awake/plugged in and re-run."
         "${SSH_BASE[@]}" "${rpath}; mv -f \"${IOS_MNT}/userdata.img.part\" \"${IOS_MNT}/userdata.img\" && sync"
         printf 'UD_NONCE=%s\nUD_HDR=\nUD_GB=%s\n' "${nonce}" "${USERDATA_GB}" > "${UD_CONF}"
-        ok "Persistent ${USERDATA_GB} GB userdata.img ready."
+        ok "Persistent ${USERDATA_GB} GB userdata.img installed (UD_NONCE=${nonce})."
     else
-        "${SSH_BASE[@]}" "${rpath}; rm -f \"${IOS_MNT}/userdata.img\" && sync" >/dev/null 2>&1 || true
         rm -f "${UD_CONF}"
-        ok "Live Boot configured."
+        ok "Live Boot configured (no userdata.img created)."
     fi
+
     [[ "${WE_MOUNTED}" == "1" ]] && "${SSH_BASE[@]}" "${rpath}; umount \"${IOS_MNT}\" && rmdir \"${IOS_MNT}\"" >/dev/null 2>&1 || true
 }
 
-install_pkgs
-ask_choices
-check_pc_space
-prepare_assets
-patch_nand_persistent
-guide_jb_and_ssh
-connect_ssh
-prep_phone_and_upload
+offer_install_boot_script() {
+    CURRENT_STEP="Installing boot script to /bin"
+    echo ""
+    local ans=""
+    local installed_global=0
+    while true; do
+        read -r -p "Do you want to install boot_android to /bin so you can boot Android from anywhere? [y/n]: " ans
+        case "$ans" in
+            [Yy]|[Yy][Ee][Ss])
+                if [[ -s "${SCRIPT_DIR}/boot_android.sh" ]]; then
+                    install -m 0755 "${SCRIPT_DIR}/boot_android.sh" "${BIN_DIR}/boot_android"
+                else
+                    info "Fetching boot_android.sh from ${BOOT_SCRIPT_RAW_URL}..."
+                    curl -fL --retry 3 "${BOOT_SCRIPT_RAW_URL}" -o "${BIN_DIR}/boot_android" \
+                        || fail_help "Could not fetch boot_android.sh from your repo." "  Copy boot_android.sh manually to ${BIN_DIR}/boot_android and chmod +x it."
+                    chmod 0755 "${BIN_DIR}/boot_android"
+                fi
+                ln -sf "${BIN_DIR}/boot_android" "${BIN_DIR}/boot_android.sh"
+                installed_global=1
+                ok "Installed boot script to /bin/boot_android (and /bin/boot_android.sh)."
+                break
+                ;;
+            [Nn]|[Nn][Oo])
+                installed_global=0
+                break
+                ;;
+            *) echo "Please answer y (yes) or n (no)." ;;
+        esac
+    done
 
-echo -e "\n${GREEN}${BOLD}=== INSTALLATION COMPLETE ===${NC}"
-echo "  Android was NOT booted automatically."
-echo -e "  Run ${BOLD}sudo ./boot_android.sh${NC} whenever you want to boot Android."
-echo "  Return to iOS 15.8.8 anytime: hold Side + Volume Down for 10 seconds."
-echo "  Support / Telegram: https://t.me/xyy155"
+    echo -e "\n${GREEN}${BOLD}========================================================================${NC}"
+    echo -e "${GREEN}${BOLD}  INSTALLATION COMPLETE!${NC}"
+    echo -e "${GREEN}${BOLD}========================================================================${NC}"
+    if [[ "${USE_PERSISTENT}" == "1" ]]; then
+        echo "  Mode        : Persistent Storage (${USERDATA_GB} GB)"
+        echo "  First Boot  : Your first boot scans storage once (~2-4 min), then caches the block for fast future boots."
+    else
+        echo "  Mode        : Live Boot (RAM / tmpfs - resets on reboot)"
+    fi
+    echo ""
+    echo "  Android was NOT booted automatically."
+    if [[ "${installed_global}" == "1" ]]; then
+        echo -e "  To boot Android from ANY terminal window, run:"
+        echo -e "    ${BOLD}sudo boot_android${NC}"
+        echo -e "  (or: ${BOLD}sudo boot_android.sh${NC})"
+    else
+        echo -e "  To boot Android, run from this folder:"
+        echo -e "    ${BOLD}sudo ./boot_android.sh${NC}"
+    fi
+    echo ""
+    echo "  Return to iOS 15.8.8 anytime : hold Side (Power) + Volume Down for 10 seconds."
+    echo "  Contact / Support            : @Xyy155 (https://t.me/Xyy155)"
+    echo ""
+}
+
+install_system_packages
+check_pc_space_and_tmp
+ask_jailbreak_and_prepare
+connect_ios_ssh
+prepare_ios_volume_and_check_space
+choose_storage_mode
+download_and_install_release_files
+patch_nand_persistent
+upload_to_iphone
+offer_install_boot_script

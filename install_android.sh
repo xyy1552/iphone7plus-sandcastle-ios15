@@ -283,53 +283,32 @@ choose_storage_mode() {
     done
 
     if [[ "${USE_PERSISTENT}" == "1" ]]; then
-        local avail_opts=()
-        local sz
-        for sz in 4 8 16 32 64; do
-            if [[ "${IOS_EFFECTIVE_FREE_GB}" -ge $((sz + 8)) ]]; then
-                avail_opts+=("${sz}")
-            fi
-        done
+        local max_gb=$((IOS_EFFECTIVE_FREE_GB - 8))
+        [[ "${max_gb}" -gt 64 ]] && max_gb=64
 
-        if [[ "${#avail_opts[@]}" -eq 0 ]]; then
-            warn "Your iPhone has ${IOS_EFFECTIVE_FREE_GB} GB available, which is not enough for 4 GB persistent storage (needs at least 12 GB free including iOS safety buffer)."
+        if [[ "${max_gb}" -lt 4 ]]; then
+            warn "Your iPhone has ${IOS_EFFECTIVE_FREE_GB} GB available, which is less than the 12 GB needed for the minimum 4 GB persistent storage (4 GB data + 4 GB nand + 4 GB iOS buffer)."
             while true; do
                 read -r -p "Switch to Live Boot (RAM / tmpfs) instead? [y/n]: " ans
                 case "$ans" in
                     [Yy]|[Yy][Ee][Ss]) USE_PERSISTENT=0; ok "Switched to Live Boot (RAM / tmpfs)."; return 0 ;;
                     [Nn]|[Nn][Oo])
-                        fail_help "Not enough iPhone free space for persistent storage." \
+                        fail_help "Not enough iPhone free space for persistent storage (4 GB minimum)." \
                             "  Free up at least $((12 - IOS_EFFECTIVE_FREE_GB)) GB more space on iOS and re-run sudo ./install_android.sh."
                         ;;
                 esac
             done
         fi
 
-        echo ""
-        echo -e "${BOLD}Available persistent storage sizes for your iPhone (${IOS_EFFECTIVE_FREE_GB} GB usable):${NC}"
-        local idx=1
-        for sz in "${avail_opts[@]}"; do
-            echo "  ${idx}) ${sz} GB"
-            idx=$((idx + 1))
-        done
-
         local pick=""
         while true; do
-            read -r -p "Choose an option [1-${#avail_opts[@]}] (or type the GB size: ${avail_opts[*]}): " pick
+            read -r -p "Enter persistent storage size in GB (4 GB - ${max_gb} GB): " pick
             pick="${pick//GB/}"; pick="${pick//gb/}"; pick="${pick// /}"
-            if [[ "${pick}" =~ ^[0-9]+$ ]]; then
-                if [[ "${pick}" -ge 1 && "${pick}" -le "${#avail_opts[@]}" ]]; then
-                    USERDATA_GB="${avail_opts[$((pick - 1))]}"
-                    break
-                fi
-                for sz in "${avail_opts[@]}"; do
-                    if [[ "${pick}" == "${sz}" ]]; then
-                        USERDATA_GB="${sz}"
-                        break 2
-                    fi
-                done
+            if [[ "${pick}" =~ ^[0-9]+$ ]] && [[ "${pick}" -ge 4 ]] && [[ "${pick}" -le "${max_gb}" ]]; then
+                USERDATA_GB="${pick}"
+                break
             fi
-            echo "Invalid choice. Select only from the available options: ${avail_opts[*]} GB."
+            echo "Invalid size. Enter a whole number between 4 and ${max_gb}."
         done
 
         TARGET_EXT4_BLOCKS="$(python3 -c 'import sys; g=int(sys.argv[1]); b=min(g*262144-4096,(g*1000000000-1500000000)//4096); print(max((b//1024)*1024,262144))' "${USERDATA_GB}")"

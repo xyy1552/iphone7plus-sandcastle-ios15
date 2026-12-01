@@ -97,7 +97,7 @@ sudo ./boot_android.sh
 
 * `boot_android.sh` verifies that `palera1n`, `pongo-bootr`, and `pongo-linux` exist in `/bin` (if not, it tells you to run `install_android.sh` first).
 * **First persistent boot only:** Wait **2–4 minutes** while `scdata` scans storage (`scan 0% ... 99%`). Do **not** unplug or reboot during the scan; all future boots skip scanning automatically.
-* **Return to iOS 15.8.8 anytime:** Hold **Side (Power) + Volume Down for 10 seconds**.
+* **Return to iOS 15.8.8 anytime:** Hold **Side (Power) + Volume Down for 10 seconds or just Restart in Android**.
 
 ---
 

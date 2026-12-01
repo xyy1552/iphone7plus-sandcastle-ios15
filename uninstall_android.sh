@@ -98,8 +98,8 @@ ensure_jailbreak_for_uninstall() {
     CURRENT_STEP="Jailbreaking with palera1n"
     local p_bin=""
     local arch; arch="$(uname -m)"
-    local p_url="[https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64](https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64)"
-    [[ "${arch}" == "aarch64" ]] && p_url="[https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64](https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64)"
+    local p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64"
+    [[ "${arch}" == "aarch64" ]] && p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64"
 
     # Prefer official latest palera1n for -l jailbreak (matching install_android.sh); fall back to /bin/palera1n if offline
     if command -v curl >/dev/null 2>&1; then
@@ -118,7 +118,7 @@ ensure_jailbreak_for_uninstall() {
             warn "Offline fallback: using installed ${p_bin}."
         else
             fail_help "Could not download official palera1n and ${BIN_DIR}/palera1n was not found." \
-                "  Check your internet connection or download palera1n manually from [https://palera.in](https://palera.in)"
+                "  Check your internet connection or download palera1n manually from https://palera.in"
         fi
     fi
 

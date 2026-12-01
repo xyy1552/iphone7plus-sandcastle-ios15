@@ -322,7 +322,7 @@ choose_storage_mode() {
         # For power-of-2 sizes (4, 8, 16, 32, 64), keep ext4 size <= (g*1e9 - 1.5e9) so Android 10's
         # FileUtils.roundStorageSize() reports the exact chosen capacity instead of doubling it.
         # For non-power-of-2 sizes, use the full allocated GiB.
-        TARGET_EXT4_BLOCKS="$(python3 -c 'import sys; g=int(sys.argv[1]); b=min(g*262144-4096,(g*1000000000-1500000000)//4096) if g in (4,8,16,32,64) else (g*262144-4096); print(max((b//1024)*1024,262144))' "${USERDATA_GB}")"
+        TARGET_EXT4_BLOCKS="$(python3 -c 'import sys; g=int(sys.argv[1]); cap=16 if g in (14,15,16) else (32 if g in (30,31,32) else (64 if g in (60,61,62,63,64) else (g if g in (4,8) else 0))); b=min(g*262144-4096,(cap*1000000000-1500000000)//4096) if cap else (g*262144-4096); print(max((b//1024)*1024,262144))' "${USERDATA_GB}")"
         ok "Selected persistent storage: ${USERDATA_GB} GB (ext4 blocks: ${TARGET_EXT4_BLOCKS})."
     else
         ok "Selected Live Boot (RAM / tmpfs — resets on reboot, uses ~3.3 GB on iPhone)."
@@ -457,7 +457,7 @@ dm_blocks=$(( $(blockdev --getsz "$dev") / 8 ))
 magic=$(dd if="$dev" bs=1 skip=1080 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')
 if [ "$magic" != "53ef" ]; then
     log "formatting new ext4 ($TARGET_BLOCKS blocks, 0% reserved) on $dev"
-    mke2fs -F -t ext4 -m 0 -I 256 -L sc_userdata -q "$dev" "$TARGET_BLOCKS" 2>/dev/kmsg || exit 0
+    mke2fs -F -t ext4 -b 4096 -m 0 -I 256 -L sc_userdata -q "$dev" "$TARGET_BLOCKS" 2>/dev/kmsg || exit 0
     setprop sc.userdata.fresh 1
 else
     e2fsck -p "$dev" > /dev/kmsg 2>&1 || true

@@ -2,10 +2,22 @@
 
 Automated Linux installer and tethered booter for running **Android 10 (Project Sandcastle)** alongside **iOS 15.8.8** on an **iPhone 7 Plus (`iPhone9,4` / `D111AP` / Apple A10 `T8010`)**, with native **Touch**, native **Wi-Fi**, and optional **persistent `/data` storage (4 GB / 8 GB / 16 GB / 32 GB / 64 GB)** or **Live Boot** in RAM.
 
-> **Compatibility Warning**
+> **Compatibility Warning & Disclaimer**
 > * Tested **ONLY on iPhone 7 Plus (`iPhone9,4`) running iOS 15.8.8**. It may **not** work on other iPhone models, iPads, or other iOS versions.
 > * **Linux only — there is no support for Windows for now.**
-> * Always back up your iPhone before starting.
+> * **Use entirely at your own risk.** I am **not responsible** for any damage, broken or bricked devices, CPU/hardware damage, data loss, or anything else that happens to your iPhone or PC. Always back up your iPhone before starting.
+
+---
+
+## Disclaimer
+
+This project is provided **"as is"** without warranty of any kind. By downloading, running, or modifying these scripts or release files, you agree that **you are solely responsible** for any outcome. I (`@Xyy155`) am **not responsible or liable** for:
+
+* Bricked, bootlooped, or permanently broken devices
+* Hardware or **CPU / overheating / battery / NAND damage**
+* Data loss, corrupted iOS partitions, or forced iTunes/Finder restores
+* Any damage to your Linux PC or connected hardware
+* Voided warranties or any other direct or indirect issues
 
 ---
 

@@ -3,15 +3,15 @@ set -euo pipefail
 
 # ==============================================================================
 # iPhone 7 Plus (iPhone9,4 / D111AP) - Android 10 (Sandcastle) Installer
-# Repository : https://github.com/xyy1552/iphone7plus-sandcastle-ios15
-# Release    : https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip
+# Repository : [https://github.com/xyy1552/iphone7plus-sandcastle-ios15](https://github.com/xyy1552/iphone7plus-sandcastle-ios15)
+# Release    : [https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip](https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip)
 # Tested ONLY on iPhone 7 Plus (iPhone9,4) running iOS 15.8.8.
-# Contact    : @Xyy155 (https://t.me/Xyy155)
+# Contact    : @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))
 # ==============================================================================
 
-REPO_URL="https://github.com/xyy1552/iphone7plus-sandcastle-ios15"
-IMAGES_ZIP_URL="https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip"
-BOOT_SCRIPT_RAW_URL="https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh"
+REPO_URL="[https://github.com/xyy1552/iphone7plus-sandcastle-ios15](https://github.com/xyy1552/iphone7plus-sandcastle-ios15)"
+IMAGES_ZIP_URL="[https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip](https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip)"
+BOOT_SCRIPT_RAW_URL="[https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh](https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh)"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA_DIR="/opt/iphone7plus-sandcastle-ios15"
@@ -44,7 +44,7 @@ warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 fail_help() {
     echo -e "\n${RED}${BOLD}[ERROR] Step '${CURRENT_STEP}' failed:${NC} $1"
     echo -e "${YELLOW}${BOLD}How to fix:${NC}\n$2"
-    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: https://t.me/Xyy155${NC}"
+    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: [https://t.me/Xyy155$](https://t.me/Xyy155$){NC}"
     exit 1
 }
 
@@ -68,28 +68,30 @@ install_system_packages() {
     info "Detecting Linux distribution and installing required packages..."
     if command -v apt-get >/dev/null 2>&1; then
         apt-get update -y >/dev/null 2>&1 || true
-        for p in curl ca-certificates unzip openssh-client usbmuxd libusbmuxd-tools libimobiledevice-utils adb android-tools-adb e2fsprogs xz-utils python3 openssl usbutils gcc util-linux; do
+        for p in curl ca-certificates unzip openssh-client usbmuxd libusbmuxd-tools libimobiledevice-utils e2fsprogs xz-utils python3 openssl usbutils gcc util-linux; do
             DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" >/dev/null 2>&1 || true
         done
     elif command -v dnf >/dev/null 2>&1; then
-        dnf install -y --skip-broken curl ca-certificates unzip openssh-clients usbmuxd libusbmuxd-utils libimobiledevice-utils android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
+        dnf install -y --skip-broken curl ca-certificates unzip openssh-clients usbmuxd libusbmuxd-utils libimobiledevice-utils e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
     elif command -v pacman >/dev/null 2>&1; then
-        pacman -Sy --noconfirm --needed curl ca-certificates unzip openssh usbmuxd libusbmuxd libusbmuxd libimobiledevice android-tools e2fsprogs xz python openssl usbutils gcc util-linux >/dev/null 2>&1 || true
+        pacman -Sy --noconfirm --needed curl ca-certificates unzip openssh usbmuxd libusbmuxd libimobiledevice e2fsprogs xz python openssl usbutils gcc util-linux >/dev/null 2>&1 || true
     elif command -v zypper >/dev/null 2>&1; then
-        zypper --non-interactive install --no-recommends curl ca-certificates unzip openssh usbmuxd libusbmuxd-tools libimobiledevice-tools android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
+        zypper --non-interactive install --no-recommends curl ca-certificates unzip openssh usbmuxd libusbmuxd-tools libimobiledevice-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
     elif command -v apk >/dev/null 2>&1; then
-        apk add --no-cache bash curl ca-certificates unzip openssh-client usbmuxd libusbmuxd libusbmuxd libimobiledevice-progs android-tools e2fsprogs e2fsprogs-extra xz python3 openssl usbutils gcc musl-dev util-linux >/dev/null 2>&1 || true
+        apk add --no-cache bash curl ca-certificates unzip openssh-client usbmuxd libusbmuxd libimobiledevice-progs e2fsprogs e2fsprogs-extra xz python3 openssl usbutils gcc musl-dev util-linux >/dev/null 2>&1 || true
     else
         warn "Unknown package manager; checking preinstalled tools..."
     fi
-    command -v systemctl >/dev/null 2>&1 && systemctl start usbmuxd >/dev/null 2>&1 || true
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl start usbmuxd >/dev/null 2>&1 || true
+    fi
 
     local missing=()
-    for c in curl unzip ssh iproxy adb e2fsck debugfs xz python3 openssl lsusb losetup; do
+    for c in curl unzip ssh iproxy e2fsck debugfs xz python3 openssl lsusb losetup; do
         command -v "$c" >/dev/null 2>&1 || missing+=("$c")
     done
     [[ "${#missing[@]}" -eq 0 ]] || fail_help "Missing required Linux tools: ${missing[*]}" \
-        "  Install them using your package manager:\n    Ubuntu/Debian : sudo apt install curl unzip openssh-client usbmuxd libusbmuxd-tools adb e2fsprogs xz-utils python3 openssl usbutils gcc\n    Fedora        : sudo dnf install curl unzip openssh-clients usbmuxd libusbmuxd-utils libimobiledevice-utils android-tools e2fsprogs xz python3 openssl usbutils gcc\n    Arch Linux    : sudo pacman -S curl unzip openssh usbmuxd libusbmuxd libusbmuxd libimobiledevice android-tools e2fsprogs xz python openssl usbutils gcc\n    openSUSE      : sudo zypper install curl unzip openssh usbmuxd libusbmuxd-tools libimobiledevice-tools android-tools e2fsprogs xz python3 openssl usbutils gcc"
+        "  Install them using your package manager:\n    Ubuntu/Debian : sudo apt install curl unzip openssh-client usbmuxd libusbmuxd-tools e2fsprogs xz-utils python3 openssl usbutils gcc\n    Fedora        : sudo dnf install curl unzip openssh-clients usbmuxd libusbmuxd-utils libimobiledevice-utils e2fsprogs xz python3 openssl usbutils gcc\n    Arch Linux    : sudo pacman -S curl unzip openssh usbmuxd libusbmuxd libimobiledevice e2fsprogs xz python openssl usbutils gcc\n    openSUSE      : sudo zypper install curl unzip openssh usbmuxd libusbmuxd-tools libimobiledevice-tools e2fsprogs xz python3 openssl usbutils gcc"
     ok "All required Linux system packages are ready."
 }
 
@@ -124,13 +126,13 @@ ask_jailbreak_and_prepare() {
 
     if [[ "${HAS_DOPAMINE}" == "0" ]]; then
         local arch; arch="$(uname -m)"
-        local p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64"
-        [[ "${arch}" == "aarch64" ]] && p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64"
+        local p_url="[https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64](https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64)"
+        [[ "${arch}" == "aarch64" ]] && p_url="[https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64](https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64)"
         local jb_bin="${TMP_DIR}/palera1n_jb"
         info "Downloading official palera1n (${arch}) to jailbreak your iPhone..."
         curl -fL --retry 3 --retry-delay 2 --progress-bar "${p_url}" -o "${jb_bin}" \
             || fail_help "Failed to download official palera1n from ${p_url}." \
-                "  Check your internet connection or download palera1n manually from https://palera.in"
+                "  Check your internet connection or download palera1n manually from [https://palera.in](https://palera.in)"
         chmod 0755 "${jb_bin}"
 
         echo -e "\n${BOLD}--- Step: Jailbreak iPhone 7 Plus with palera1n (Rootless) ---${NC}"
@@ -139,7 +141,9 @@ ask_jailbreak_and_prepare() {
         echo "  3. palera1n will enter Recovery Mode and guide you into DFU mode."
         read -r -p "Press Enter when ready to start palera1n..."
 
-        command -v systemctl >/dev/null 2>&1 && systemctl stop fwupd >/dev/null 2>&1 || true
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl stop fwupd >/dev/null 2>&1 || true
+        fi
         "${jb_bin}" -l || fail_help "palera1n jailbreak did not complete." \
             "  1. Use a direct USB-A to Lightning cable (USB-C cables often fail checkm8 DFU).\n  2. If stuck in Recovery Mode, exit with: sudo ${jb_bin} -n (or hold Side + Volume Down for 10s).\n  3. Re-run sudo ./install_android.sh."
 
@@ -240,7 +244,7 @@ echo "DEV=$DEV"
 echo "MNT=$MNT"
 echo "WE_MOUNTED=$WE_MOUNTED"
 echo "OLD_BYTES=$OLD_BYTES"
-echo "DF_LINE=$(df -k "$MNT" | tail -n 1)"
+echo "DF_LINE=$(df -Pk "$MNT" 2>/dev/null | tail -n 1 || df -k "$MNT" | tail -n 1)"
 ')"
     grep -q "^VOL_ERR=" <<< "${ios_out}" && fail_help "iPhone APFS setup failed: $(sed -n 's/^VOL_ERR=//p' <<< "${ios_out}")" \
         "  1. Ensure your device is an iPhone 7 Plus (iPhone9,4) on iOS 15.8.8.\n  2. Confirm SSH logged in as root.\n  3. Reboot iPhone, re-jailbreak, and re-run sudo ./install_android.sh."
@@ -257,7 +261,7 @@ echo "DF_LINE=$(df -k "$MNT" | tail -n 1)"
     IOS_EFFECTIVE_FREE_GB=$((free_gb + reclaim_gb))
 
     ok "Android APFS volume ${IOS_DEV} mounted at ${IOS_MNT} (Touch & Wi-Fi firmware ready)."
-    info "Note: iOS 15.8.8 system/OS footprint uses ~7 GB on the device."
+    info "Note: iOS 15.8.8 system footprint (~7 GB) is already excluded from the free space below."
     if [[ "${reclaim_gb}" -gt 0 ]]; then
         info "iPhone storage available: ${free_gb} GB currently free + ${reclaim_gb} GB from previous Android files = ${IOS_EFFECTIVE_FREE_GB} GB usable."
     else
@@ -305,15 +309,20 @@ choose_storage_mode() {
         while true; do
             read -r -p "Enter persistent storage size in GB (4 GB - ${max_gb} GB): " pick
             pick="${pick//GB/}"; pick="${pick//gb/}"; pick="${pick// /}"
-            if [[ "${pick}" =~ ^[0-9]+$ ]] && [[ "${pick}" -ge 4 ]] && [[ "${pick}" -le "${max_gb}" ]]; then
-                USERDATA_GB="${pick}"
-                break
+            if [[ "${pick}" =~ ^[0-9]+$ ]]; then
+                pick="$((10#${pick}))"
+                if [[ "${pick}" -ge 4 && "${pick}" -le "${max_gb}" ]]; then
+                    USERDATA_GB="${pick}"
+                    break
+                fi
             fi
             echo "Invalid size. Enter a whole number between 4 and ${max_gb}."
         done
 
-        # Use full requested GiB (262144 4K blocks per GiB) minus 4096 metadata blocks, aligned to 1024 blocks
-        TARGET_EXT4_BLOCKS="$(python3 -c 'import sys; g=int(sys.argv[1]); b=g*262144-4096; print(max((b//1024)*1024, 262144))' "${USERDATA_GB}")"
+        # For power-of-2 sizes (4, 8, 16, 32, 64), keep ext4 size <= (g*1e9 - 1.5e9) so Android 10's
+        # FileUtils.roundStorageSize() reports the exact chosen capacity instead of doubling it.
+        # For non-power-of-2 sizes, use the full allocated GiB.
+        TARGET_EXT4_BLOCKS="$(python3 -c 'import sys; g=int(sys.argv[1]); b=min(g*262144-4096,(g*1000000000-1500000000)//4096) if g in (4,8,16,32,64) else (g*262144-4096); print(max((b//1024)*1024,262144))' "${USERDATA_GB}")"
         ok "Selected persistent storage: ${USERDATA_GB} GB (ext4 blocks: ${TARGET_EXT4_BLOCKS})."
     else
         ok "Selected Live Boot (RAM / tmpfs — resets on reboot, uses ~3.3 GB on iPhone)."
@@ -424,7 +433,7 @@ nonce=${v%%:*}; hdr=; case "$v" in *:*) hdr=${v#*:} ;; esac
 [ -f /apfs/userdata.img ] || { log "/apfs/userdata.img missing"; exit 0; }
 if [ -z "$hdr" ]; then
     blocks=$(( $(cat /sys/class/block/nvme0n1p1/size) / 8 ))
-    log "scanning $blocks blocks (one-time scan)..."
+    log "scanning $blocks blocks..."
     hdr=$(/vendor/bin/scdata scan "$nonce" "$blocks" 2>/dev/kmsg) || { log "scan failed"; exit 0; }
     echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
 fi
@@ -446,17 +455,21 @@ fi
 dm_blocks=$(( $(blockdev --getsz "$dev") / 8 ))
 [ "$TARGET_BLOCKS" -gt "$dm_blocks" ] && TARGET_BLOCKS="$dm_blocks"
 magic=$(dd if="$dev" bs=1 skip=1080 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')
-cur_blocks=$(dd if="$dev" bs=1 skip=1028 count=4 2>/dev/null | od -An -tu4 | tr -d ' \n')
 if [ "$magic" != "53ef" ]; then
-    log "formatting new ext4 ($TARGET_BLOCKS blocks) on $dev"
-    mke2fs -F -t ext4 -I 256 -L sc_userdata -q "$dev" "$TARGET_BLOCKS" 2>/dev/kmsg || exit 0
+    log "formatting new ext4 ($TARGET_BLOCKS blocks, 0% reserved) on $dev"
+    mke2fs -F -t ext4 -m 0 -I 256 -L sc_userdata -q "$dev" "$TARGET_BLOCKS" 2>/dev/kmsg || exit 0
     setprop sc.userdata.fresh 1
-elif [ -n "$cur_blocks" ] && [ "$cur_blocks" -lt "$TARGET_BLOCKS" ]; then
-    log "expanding ext4 from $cur_blocks to $TARGET_BLOCKS blocks on $dev"
-    e2fsck -pf "$dev" > /dev/kmsg 2>&1 || true
-    resize2fs "$dev" "$TARGET_BLOCKS" > /dev/kmsg 2>&1 || true
 else
     e2fsck -p "$dev" > /dev/kmsg 2>&1 || true
+    if command -v resize2fs >/dev/null 2>&1; then
+        cur_blocks=$(dd if="$dev" bs=1 skip=1028 count=4 2>/dev/null | od -An -tu4 2>/dev/null | tr -d ' \n')
+        case "$cur_blocks" in ''|*[!0-9]*) cur_blocks="" ;; esac
+        if [ -n "$cur_blocks" ] && [ "$cur_blocks" -lt "$TARGET_BLOCKS" ]; then
+            log "expanding ext4 from $cur_blocks to $TARGET_BLOCKS blocks on $dev"
+            e2fsck -pf "$dev" > /dev/kmsg 2>&1 || true
+            resize2fs "$dev" "$TARGET_BLOCKS" > /dev/kmsg 2>&1 || true
+        fi
+    fi
 fi
 mount -t ext4 -o noatime,nosuid,nodev "$dev" /data || exit 0
 chmod 0771 /data; chown system:system /data
@@ -492,9 +505,13 @@ upload_to_iphone() {
     CURRENT_STEP="Uploading nand image to iPhone"
     info "Streaming nand image to iPhone (~45-90s, keep phone unlocked & plugged in)..."
     local lsha lsz rchk rsz rsha
+    local dd_args=(if="${TMP_DIR}/nand.work.raw" bs=4M)
+    if dd --help 2>&1 | grep -q 'status='; then
+        dd_args+=(status=progress)
+    fi
     lsha="$(sha256sum "${TMP_DIR}/nand.work.raw" | awk '{print $1}')"
     lsz="$(stat -c %s "${TMP_DIR}/nand.work.raw")"
-    dd if="${TMP_DIR}/nand.work.raw" bs=4M status=progress | "${SSH_BASE[@]}" "${rpath}; cat > \"${IOS_MNT}/nand.new\" && sync"
+    dd "${dd_args[@]}" | "${SSH_BASE[@]}" "${rpath}; cat > \"${IOS_MNT}/nand.new\" && sync"
 
     info "Verifying nand integrity on iPhone..."
     rchk="$("${SSH_BASE[@]}" "${rpath}; f=\"${IOS_MNT}/nand.new\"; echo \"LS=\$(ls -ln \"\$f\")\"; command -v sha256sum >/dev/null && echo \"SHA=\$(sha256sum \"\$f\")\" || { command -v shasum >/dev/null && echo \"SHA=\$(shasum -a 256 \"\$f\")\"; } || true")"
@@ -519,6 +536,7 @@ upload_to_iphone() {
 #include <string.h>
 #include <unistd.h>
 int main(int argc,char**argv){
+  (void)argc;
   uint64_t nonce=strtoull(argv[1],NULL,16),total=strtoull(argv[2],NULL,10)*262144ULL;
   uint8_t*buf=calloc(256,4096); if(!buf)return 1;
   for(uint64_t i=0;i<total;){
@@ -556,8 +574,10 @@ offer_install_boot_script() {
     echo ""
     local ans=""
     local installed_global=0
+    local prompt_msg="Do you want to install boot_android to /bin so you can boot Android from anywhere? [y/n]: "
+    [[ -x "${BIN_DIR}/boot_android" ]] && prompt_msg="Update existing /bin/boot_android with the latest boot_android.sh? [y/n]: "
     while true; do
-        read -r -p "Do you want to install boot_android to /bin so you can boot Android from anywhere? [y/n]: " ans
+        read -r -p "${prompt_msg}" ans
         case "$ans" in
             [Yy]|[Yy][Ee][Ss])
                 if [[ -s "${SCRIPT_DIR}/boot_android.sh" ]]; then
@@ -575,6 +595,7 @@ offer_install_boot_script() {
                 ;;
             [Nn]|[Nn][Oo])
                 installed_global=0
+                [[ -x "${BIN_DIR}/boot_android" ]] && warn "Note: an older /bin/boot_android still exists; use sudo ./boot_android.sh or update /bin/boot_android."
                 break
                 ;;
             *) echo "Please answer y (yes) or n (no)." ;;
@@ -585,10 +606,10 @@ offer_install_boot_script() {
     echo -e "${GREEN}${BOLD}  INSTALLATION COMPLETE!${NC}"
     echo -e "${GREEN}${BOLD}========================================================================${NC}"
     if [[ "${USE_PERSISTENT}" == "1" ]]; then
-        echo "  Mode        : Persistent Storage (${USERDATA_GB} GB)"
-        echo "  First Boot  : Your first boot scans storage once (~2-4 min), then caches the block for fast future boots."
+        echo "  Mode       : Persistent Storage (${USERDATA_GB} GB)"
+        echo "  Boot Scan  : Persistent boot scans storage (~2-4 min) unless UD_HDR is cached in ${UD_CONF}."
     else
-        echo "  Mode        : Live Boot (RAM / tmpfs - resets on reboot)"
+        echo "  Mode       : Live Boot (RAM / tmpfs - resets on reboot)"
     fi
     echo ""
     echo "  Android was NOT booted automatically."
@@ -602,7 +623,7 @@ offer_install_boot_script() {
     fi
     echo ""
     echo "  Return to iOS 15.8.8 anytime : hold Side (Power) + Volume Down for 10 seconds."
-    echo "  Contact / Support            : @Xyy155 (https://t.me/Xyy155)"
+    echo "  Contact / Support            : @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))"
     echo ""
 }
 

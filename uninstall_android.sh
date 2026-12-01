@@ -3,9 +3,9 @@ set -euo pipefail
 
 # ==============================================================================
 # iPhone 7 Plus (iPhone9,4 / D111AP) - Android 10 (Sandcastle) Uninstaller
-# Repository : https://github.com/xyy1552/iphone7plus-sandcastle-ios15
+# Repository : [https://github.com/xyy1552/iphone7plus-sandcastle-ios15](https://github.com/xyy1552/iphone7plus-sandcastle-ios15)
 # Tested ONLY on iPhone 7 Plus (iPhone9,4) running iOS 15.8.8.
-# Contact    : @Xyy155 (https://t.me/Xyy155)
+# Contact    : @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))
 # ==============================================================================
 
 BIN_DIR="/bin"
@@ -27,7 +27,7 @@ warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 fail_help() {
     echo -e "\n${RED}${BOLD}[ERROR] Step '${CURRENT_STEP}' failed:${NC} $1"
     echo -e "${YELLOW}${BOLD}How to fix:${NC}\n$2"
-    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: https://t.me/Xyy155${NC}"
+    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: [https://t.me/Xyy155$](https://t.me/Xyy155$){NC}"
     exit 1
 }
 
@@ -97,21 +97,29 @@ ensure_jailbreak_for_uninstall() {
 
     CURRENT_STEP="Jailbreaking with palera1n"
     local p_bin=""
-    if [[ -x "${BIN_DIR}/palera1n" ]]; then
-        p_bin="${BIN_DIR}/palera1n"
-        info "Using installed ${p_bin}..."
-    else
-        command -v curl >/dev/null 2>&1 || fail_help "Missing 'curl' to download palera1n." \
-            "  Install curl using your package manager and re-run."
-        local arch; arch="$(uname -m)"
-        local p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64"
-        [[ "${arch}" == "aarch64" ]] && p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64"
+    local arch; arch="$(uname -m)"
+    local p_url="[https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64](https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64)"
+    [[ "${arch}" == "aarch64" ]] && p_url="[https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64](https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64)"
+
+    # Prefer official latest palera1n for -l jailbreak (matching install_android.sh); fall back to /bin/palera1n if offline
+    if command -v curl >/dev/null 2>&1; then
         p_bin="${TMP_DIR}/palera1n"
         info "Downloading official palera1n (${arch})..."
-        curl -fL --retry 3 --retry-delay 2 --progress-bar "${p_url}" -o "${p_bin}" \
-            || fail_help "Failed to download official palera1n from ${p_url}." \
-                "  Check your internet connection or download palera1n manually from https://palera.in"
-        chmod 0755 "${p_bin}"
+        if curl -fL --retry 3 --retry-delay 2 --progress-bar "${p_url}" -o "${p_bin}"; then
+            chmod 0755 "${p_bin}"
+        else
+            p_bin=""
+        fi
+    fi
+
+    if [[ -z "${p_bin}" ]]; then
+        if [[ -x "${BIN_DIR}/palera1n" ]]; then
+            p_bin="${BIN_DIR}/palera1n"
+            warn "Offline fallback: using installed ${p_bin}."
+        else
+            fail_help "Could not download official palera1n and ${BIN_DIR}/palera1n was not found." \
+                "  Check your internet connection or download palera1n manually from [https://palera.in](https://palera.in)"
+        fi
     fi
 
     echo -e "\n${BOLD}--- Running palera1n (Rootless) ---${NC}"
@@ -119,7 +127,9 @@ ensure_jailbreak_for_uninstall() {
     echo "  2. palera1n will enter Recovery Mode and guide you into DFU mode."
     read -r -p "Press Enter when ready to start palera1n..."
 
-    command -v systemctl >/dev/null 2>&1 && systemctl stop fwupd >/dev/null 2>&1 || true
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl stop fwupd >/dev/null 2>&1 || true
+    fi
     "${p_bin}" -l || fail_help "palera1n jailbreak did not complete." \
         "  1. Use a direct USB-A to Lightning cable (avoid USB-C adapters/hubs).\n  2. If stuck in Recovery Mode, exit with: sudo ${p_bin} -n (or hold Side + Volume Down 10s).\n  3. Re-run sudo ./uninstall_android.sh."
 
@@ -135,7 +145,9 @@ uninstall_from_iphone() {
         command -v "$c" >/dev/null 2>&1 || fail_help "Missing required tool: ${c}" \
             "  Install openssh-client, usbmuxd / libusbmuxd-tools, and python3 using your package manager."
     done
-    command -v systemctl >/dev/null 2>&1 && systemctl start usbmuxd >/dev/null 2>&1 || true
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl start usbmuxd >/dev/null 2>&1 || true
+    fi
 
     TMP_DIR="$(mktemp -d /tmp/sc_uninstall.XXXXXX)"
     SSH_SOCK="${TMP_DIR}/ssh.sock"
@@ -270,12 +282,16 @@ uninstall_from_pc() {
     ok "Removed all installed Android executables and boot images from this Linux PC."
 }
 
-[[ "${REMOVE_IPHONE}" == "1" ]] && uninstall_from_iphone
-[[ "${REMOVE_PC}" == "1" ]] && uninstall_from_pc
+if [[ "${REMOVE_IPHONE}" == "1" ]]; then
+    uninstall_from_iphone
+fi
+if [[ "${REMOVE_PC}" == "1" ]]; then
+    uninstall_from_pc
+fi
 
 echo -e "\n${GREEN}${BOLD}========================================================================${NC}"
 echo -e "${GREEN}${BOLD}  UNINSTALL COMPLETE!${NC}"
 echo -e "${GREEN}${BOLD}========================================================================${NC}"
 echo "  You can delete this folder manually whenever you wish."
-echo "  Contact / Support: @Xyy155 (https://t.me/Xyy155)"
+echo "  Contact / Support: @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))"
 echo ""

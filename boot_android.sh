@@ -3,9 +3,9 @@ set -euo pipefail
 
 # ==============================================================================
 # iPhone 7 Plus (iPhone9,4 / D111AP) - Android 10 (Sandcastle) Tethered Booter
-# Repository : https://github.com/xyy1552/iphone7plus-sandcastle-ios15
+# Repository : [https://github.com/xyy1552/iphone7plus-sandcastle-ios15](https://github.com/xyy1552/iphone7plus-sandcastle-ios15)
 # Tested ONLY on iPhone 7 Plus (iPhone9,4) running iOS 15.8.8.
-# Contact    : @Xyy155 (https://t.me/Xyy155)
+# Contact    : @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))
 # ==============================================================================
 
 BIN_DIR="/bin"
@@ -21,7 +21,7 @@ warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 fail_help() {
     echo -e "\n${RED}${BOLD}[ERROR] Step '${CURRENT_STEP}' failed:${NC} $1"
     echo -e "${YELLOW}${BOLD}How to fix:${NC}\n$2"
-    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: https://t.me/Xyy155${NC}"
+    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: [https://t.me/Xyy155$](https://t.me/Xyy155$){NC}"
     exit 1
 }
 
@@ -50,14 +50,21 @@ fi
 command -v lsusb >/dev/null 2>&1 || fail_help "Missing 'lsusb'." "  You need to run the installer first: sudo ./install_android.sh"
 
 UD_NONCE=""; UD_HDR=""; UD_GB=""
-[[ -f "${UD_CONF}" ]] && source "${UD_CONF}"
+if [[ -f "${UD_CONF}" ]]; then
+    source "${UD_CONF}"
+fi
 
 CMDLINE="earlycon=hx_uart,0x20a0c0000 console=tty0 console=ttyHX0 selinux=1 enforcing=0 androidboot.selinux=permissive printk.devkmsg=on androidboot.hardware=ranchu"
-[[ -n "${UD_NONCE}" ]] && CMDLINE="${CMDLINE} androidboot.sc_userdata=${UD_NONCE}${UD_HDR:+:${UD_HDR}}"
+if [[ -n "${UD_NONCE}" ]]; then
+    CMDLINE="${CMDLINE} androidboot.sc_userdata=${UD_NONCE}${UD_HDR:+:${UD_HDR}}"
+fi
 
 CURRENT_STEP="Booting palera1n -> PongoOS"
 info "[1/4] Stopping fwupd & booting PongoOS..."
-command -v systemctl >/dev/null 2>&1 && { systemctl stop fwupd >/dev/null 2>&1 || true; systemctl start usbmuxd >/dev/null 2>&1 || true; }
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl stop fwupd >/dev/null 2>&1 || true
+    systemctl start usbmuxd >/dev/null 2>&1 || true
+fi
 "${BIN_DIR}/palera1n" -p -S -v || fail_help "palera1n failed to enter PongoOS." \
     "  Use a direct USB-A to Lightning cable and follow the DFU timing.\n  If stuck in Recovery Mode, hold Side + Volume Down for 10s to return to iOS, then retry."
 
@@ -77,7 +84,9 @@ ok_p=0; for _ in $(seq 1 25); do lsusb -d 05ac:4141 >/dev/null 2>&1 && { ok_p=1;
 
 CURRENT_STEP="Booting Android Linux kernel"
 info "[4/4] Booting Android.Image + D111AP dtbpack..."
-[[ -n "${UD_NONCE}" && -z "${UD_HDR}" ]] && warn "First persistent boot: scanning storage once (~2-4 min). Do NOT unplug while 'scan X%' is on screen!"
+if [[ -n "${UD_NONCE}" && -z "${UD_HDR}" ]]; then
+    warn "Persistent boot (no cached UD_HDR): scanning storage (~2-4 min). Do NOT unplug while 'scan X%' is on screen!"
+fi
 "${BIN_DIR}/pongo-linux" "${DATA_DIR}/Android.Image" "${DATA_DIR}/dtbpack.built" "${CMDLINE}" \
     || fail_help "pongo-linux failed to upload the kernel." \
         "  Hold Side + Volume Down for 10s, try another USB-A port, and retry."

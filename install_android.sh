@@ -257,6 +257,7 @@ echo "DF_LINE=$(df -k "$MNT" | tail -n 1)"
     IOS_EFFECTIVE_FREE_GB=$((free_gb + reclaim_gb))
 
     ok "Android APFS volume ${IOS_DEV} mounted at ${IOS_MNT} (Touch & Wi-Fi firmware ready)."
+    info "Note: iOS 15.8.8 system/OS footprint uses ~7 GB on the device."
     if [[ "${reclaim_gb}" -gt 0 ]]; then
         info "iPhone storage available: ${free_gb} GB currently free + ${reclaim_gb} GB from previous Android files = ${IOS_EFFECTIVE_FREE_GB} GB usable."
     else
@@ -311,8 +312,9 @@ choose_storage_mode() {
             echo "Invalid size. Enter a whole number between 4 and ${max_gb}."
         done
 
-        TARGET_EXT4_BLOCKS="$(python3 -c 'import sys; g=int(sys.argv[1]); b=min(g*262144-4096,(g*1000000000-1500000000)//4096); print(max((b//1024)*1024,262144))' "${USERDATA_GB}")"
-        ok "Selected persistent storage: ${USERDATA_GB} GB (ext4 blocks: ${TARGET_EXT4_BLOCKS} so Android Settings reports ${USERDATA_GB} GB)."
+        # Use full requested GiB (262144 4K blocks per GiB) minus 4096 metadata blocks, aligned to 1024 blocks
+        TARGET_EXT4_BLOCKS="$(python3 -c 'import sys; g=int(sys.argv[1]); b=g*262144-4096; print(max((b//1024)*1024, 262144))' "${USERDATA_GB}")"
+        ok "Selected persistent storage: ${USERDATA_GB} GB (ext4 blocks: ${TARGET_EXT4_BLOCKS})."
     else
         ok "Selected Live Boot (RAM / tmpfs — resets on reboot, uses ~3.3 GB on iPhone)."
     fi
@@ -444,17 +446,22 @@ fi
 dm_blocks=$(( $(blockdev --getsz "$dev") / 8 ))
 [ "$TARGET_BLOCKS" -gt "$dm_blocks" ] && TARGET_BLOCKS="$dm_blocks"
 magic=$(dd if="$dev" bs=1 skip=1080 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')
+cur_blocks=$(dd if="$dev" bs=1 skip=1028 count=4 2>/dev/null | od -An -tu4 | tr -d ' \n')
 if [ "$magic" != "53ef" ]; then
     log "formatting new ext4 ($TARGET_BLOCKS blocks) on $dev"
     mke2fs -F -t ext4 -I 256 -L sc_userdata -q "$dev" "$TARGET_BLOCKS" 2>/dev/kmsg || exit 0
     setprop sc.userdata.fresh 1
+elif [ -n "$cur_blocks" ] && [ "$cur_blocks" -lt "$TARGET_BLOCKS" ]; then
+    log "expanding ext4 from $cur_blocks to $TARGET_BLOCKS blocks on $dev"
+    e2fsck -pf "$dev" > /dev/kmsg 2>&1 || true
+    resize2fs "$dev" "$TARGET_BLOCKS" > /dev/kmsg 2>&1 || true
 else
     e2fsck -p "$dev" > /dev/kmsg 2>&1 || true
 fi
 mount -t ext4 -o noatime,nosuid,nodev "$dev" /data || exit 0
 chmod 0771 /data; chown system:system /data
 setprop sc.userdata.mounted 1
-log "persistent /data mounted from $dev (hdr=$hdr)"
+log "persistent /data mounted from $dev (hdr=$hdr, blocks=$TARGET_BLOCKS)"
 SC_UD_SH
 
     sed -i "s|__TARGET_BLOCKS__|${TARGET_EXT4_BLOCKS}|g" "${V_MNT}/bin/sc-userdata.sh"

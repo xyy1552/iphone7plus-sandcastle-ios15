@@ -72,13 +72,13 @@ install_system_packages() {
             DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" >/dev/null 2>&1 || true
         done
     elif command -v dnf >/dev/null 2>&1; then
-        dnf install -y --skip-broken curl ca-certificates unzip openssh-clients usbmuxd libimobiledevice-utils android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
+        dnf install -y --skip-broken curl ca-certificates unzip openssh-clients usbmuxd libusbmuxd-utils libimobiledevice-utils android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
     elif command -v pacman >/dev/null 2>&1; then
-        pacman -Sy --noconfirm --needed curl ca-certificates unzip openssh usbmuxd libimobiledevice android-tools e2fsprogs xz python openssl usbutils gcc util-linux >/dev/null 2>&1 || true
+        pacman -Sy --noconfirm --needed curl ca-certificates unzip openssh usbmuxd libusbmuxd libusbmuxd libimobiledevice android-tools e2fsprogs xz python openssl usbutils gcc util-linux >/dev/null 2>&1 || true
     elif command -v zypper >/dev/null 2>&1; then
-        zypper --non-interactive install --no-recommends curl ca-certificates unzip openssh usbmuxd libimobiledevice-tools android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
+        zypper --non-interactive install --no-recommends curl ca-certificates unzip openssh usbmuxd libusbmuxd-tools libimobiledevice-tools android-tools e2fsprogs xz python3 openssl usbutils gcc util-linux >/dev/null 2>&1 || true
     elif command -v apk >/dev/null 2>&1; then
-        apk add --no-cache bash curl ca-certificates unzip openssh-client usbmuxd libimobiledevice-progs android-tools e2fsprogs e2fsprogs-extra xz python3 openssl usbutils gcc musl-dev util-linux >/dev/null 2>&1 || true
+        apk add --no-cache bash curl ca-certificates unzip openssh-client usbmuxd libusbmuxd libusbmuxd libimobiledevice-progs android-tools e2fsprogs e2fsprogs-extra xz python3 openssl usbutils gcc musl-dev util-linux >/dev/null 2>&1 || true
     else
         warn "Unknown package manager; checking preinstalled tools..."
     fi
@@ -89,7 +89,7 @@ install_system_packages() {
         command -v "$c" >/dev/null 2>&1 || missing+=("$c")
     done
     [[ "${#missing[@]}" -eq 0 ]] || fail_help "Missing required Linux tools: ${missing[*]}" \
-        "  Install them using your package manager:\n    Ubuntu/Debian : sudo apt install curl unzip openssh-client usbmuxd libusbmuxd-tools adb e2fsprogs xz-utils python3 openssl usbutils gcc\n    Fedora        : sudo dnf install curl unzip openssh-clients usbmuxd libimobiledevice-utils android-tools e2fsprogs xz python3 openssl usbutils gcc\n    Arch Linux    : sudo pacman -S curl unzip openssh usbmuxd libimobiledevice android-tools e2fsprogs xz python openssl usbutils gcc\n    openSUSE      : sudo zypper install curl unzip openssh usbmuxd libimobiledevice-tools android-tools e2fsprogs xz python3 openssl usbutils gcc"
+        "  Install them using your package manager:\n    Ubuntu/Debian : sudo apt install curl unzip openssh-client usbmuxd libusbmuxd-tools adb e2fsprogs xz-utils python3 openssl usbutils gcc\n    Fedora        : sudo dnf install curl unzip openssh-clients usbmuxd libusbmuxd-utils libimobiledevice-utils android-tools e2fsprogs xz python3 openssl usbutils gcc\n    Arch Linux    : sudo pacman -S curl unzip openssh usbmuxd libusbmuxd libusbmuxd libimobiledevice android-tools e2fsprogs xz python openssl usbutils gcc\n    openSUSE      : sudo zypper install curl unzip openssh usbmuxd libusbmuxd-tools libimobiledevice-tools android-tools e2fsprogs xz python3 openssl usbutils gcc"
     ok "All required Linux system packages are ready."
 }
 

@@ -56,7 +56,7 @@ This project is provided **"as is"** without warranty of any kind. By downloadin
 Create the project folder and download both scripts directly from this repository:
 
 ```bash
-mkdir -p ~/iphone7plus-sandcastle-ios15 && cd ~/iphone7plus-sandcastle-ios15 && curl -fsSL [https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/install_android.sh](https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/install_android.sh) -o install_android.sh && curl -fsSL [https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh](https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh) -o boot_android.sh && chmod +x install_android.sh boot_android.sh
+mkdir -p ~/iphone7plus-sandcastle-ios15 && cd ~/iphone7plus-sandcastle-ios15 && curl -fsSL https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/install_android.sh -o install_android.sh && curl -fsSL https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh -o boot_android.sh && chmod +x install_android.sh boot_android.sh
 ```
 
 ---
@@ -106,7 +106,7 @@ sudo ./boot_android.sh
 Download and run the uninstaller in one command to remove the `Android` APFS volume from your iPhone (reclaiming all storage without touching iOS) and/or remove installed files from your Linux PC:
 
 ```bash
-curl -fsSL [https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/uninstall_android.sh](https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/uninstall_android.sh) -o uninstall_android.sh && chmod +x uninstall_android.sh && sudo ./uninstall_android.sh
+curl -fsSL https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/uninstall_android.sh -o uninstall_android.sh && chmod +x uninstall_android.sh && sudo ./uninstall_android.sh
 ```
 
 ---

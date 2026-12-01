@@ -3,15 +3,15 @@ set -euo pipefail
 
 # ==============================================================================
 # iPhone 7 Plus (iPhone9,4 / D111AP) - Android 10 (Sandcastle) Installer
-# Repository : [https://github.com/xyy1552/iphone7plus-sandcastle-ios15](https://github.com/xyy1552/iphone7plus-sandcastle-ios15)
-# Release    : [https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip](https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip)
+# Repository : https://github.com/xyy1552/iphone7plus-sandcastle-ios15
+# Release    : https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip
 # Tested ONLY on iPhone 7 Plus (iPhone9,4) running iOS 15.8.8.
-# Contact    : @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))
+# Contact    : @Xyy155 https://t.me/Xyy155
 # ==============================================================================
 
-REPO_URL="[https://github.com/xyy1552/iphone7plus-sandcastle-ios15](https://github.com/xyy1552/iphone7plus-sandcastle-ios15)"
-IMAGES_ZIP_URL="[https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip](https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip)"
-BOOT_SCRIPT_RAW_URL="[https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh](https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh)"
+REPO_URL="https://github.com/xyy1552/iphone7plus-sandcastle-ios15"
+IMAGES_ZIP_URL="https://github.com/xyy1552/iphone7plus-sandcastle-ios15/releases/download/images/images.zip"
+BOOT_SCRIPT_RAW_URL="https://raw.githubusercontent.com/xyy1552/iphone7plus-sandcastle-ios15/main/boot_android.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA_DIR="/opt/iphone7plus-sandcastle-ios15"
@@ -44,7 +44,7 @@ warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 fail_help() {
     echo -e "\n${RED}${BOLD}[ERROR] Step '${CURRENT_STEP}' failed:${NC} $1"
     echo -e "${YELLOW}${BOLD}How to fix:${NC}\n$2"
-    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: [https://t.me/Xyy155$](https://t.me/Xyy155$){NC}"
+    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: https://t.me/Xyy155${NC}"
     exit 1
 }
 
@@ -126,13 +126,13 @@ ask_jailbreak_and_prepare() {
 
     if [[ "${HAS_DOPAMINE}" == "0" ]]; then
         local arch; arch="$(uname -m)"
-        local p_url="[https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64](https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64)"
-        [[ "${arch}" == "aarch64" ]] && p_url="[https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64](https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64)"
+        local p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-x86_64"
+        [[ "${arch}" == "aarch64" ]] && p_url="https://github.com/palera1n/palera1n/releases/latest/download/palera1n-linux-arm64"
         local jb_bin="${TMP_DIR}/palera1n_jb"
         info "Downloading official palera1n (${arch}) to jailbreak your iPhone..."
         curl -fL --retry 3 --retry-delay 2 --progress-bar "${p_url}" -o "${jb_bin}" \
             || fail_help "Failed to download official palera1n from ${p_url}." \
-                "  Check your internet connection or download palera1n manually from [https://palera.in](https://palera.in)"
+                "  Check your internet connection or download palera1n manually from https://palera.in"
         chmod 0755 "${jb_bin}"
 
         echo -e "\n${BOLD}--- Step: Jailbreak iPhone 7 Plus with palera1n (Rootless) ---${NC}"
@@ -623,7 +623,7 @@ offer_install_boot_script() {
     fi
     echo ""
     echo "  Return to iOS 15.8.8 anytime : hold Side (Power) + Volume Down for 10 seconds."
-    echo "  Contact / Support            : @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))"
+    echo "  Contact / Support            : @Xyy155 https://t.me/Xyy155"
     echo ""
 }
 

@@ -1,5 +1,9 @@
 # Android 10 (Sandcastle) for iPhone 7 Plus (`iPhone9,4`) on iOS 15.8.8
 
+# Traditional shields.io style
+
+[![BuyMeACoffee](https://raw.githubusercontent.com/pachadotdev/buymeacoffee-badges/main/bmc-donate-yellow.svg)](https://buymeacoffee.com/mbrmj_vr67)
+
 Automated Linux installer and tethered booter for running **Android 10 (Project Sandcastle)** alongside **iOS 15.8.8** on an **iPhone 7 Plus (`iPhone9,4` / `D111AP` / Apple A10 `T8010`)**, with native **Touch**, native **Wi-Fi**, and optional **persistent `/data` storage (4 GB / 8 GB / 16 GB / 32 GB / 64 GB)** or **Live Boot** in RAM.
 
 > **Compatibility Warning & Disclaimer**

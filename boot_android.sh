@@ -3,9 +3,9 @@ set -euo pipefail
 
 # ==============================================================================
 # iPhone 7 Plus (iPhone9,4 / D111AP) - Android 10 (Sandcastle) Tethered Booter
-# Repository : [https://github.com/xyy1552/iphone7plus-sandcastle-ios15](https://github.com/xyy1552/iphone7plus-sandcastle-ios15)
+# Repository : https://github.com/xyy1552/iphone7plus-sandcastle-ios15
 # Tested ONLY on iPhone 7 Plus (iPhone9,4) running iOS 15.8.8.
-# Contact    : @Xyy155 ([https://t.me/Xyy155](https://t.me/Xyy155))
+# Contact    : @Xyy155 https://t.me/Xyy155
 # ==============================================================================
 
 BIN_DIR="/bin"
@@ -21,7 +21,7 @@ warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 fail_help() {
     echo -e "\n${RED}${BOLD}[ERROR] Step '${CURRENT_STEP}' failed:${NC} $1"
     echo -e "${YELLOW}${BOLD}How to fix:${NC}\n$2"
-    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: [https://t.me/Xyy155$](https://t.me/Xyy155$){NC}"
+    echo -e "\n${CYAN}Need help? Contact @Xyy155 on Telegram: https://t.me/Xyy155${NC}"
     exit 1
 }
 
